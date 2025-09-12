@@ -1,0 +1,2 @@
+# 2025Fall-CV-Enhanced-GameBoard
+Computer vision enhanced game board team's repo for Capstone Fall 2025
