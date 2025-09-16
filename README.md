@@ -6,3 +6,4 @@ Computer vision enhanced game board team's repo for Capstone Fall 2025
 3. Kari Collins
 4. Glenn Mehl
 5. Benjamin Gerdmann
+6. Jessica Zumbach
