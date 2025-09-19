@@ -6,7 +6,7 @@ SELFIE_CAMERA = True
 mp_hands = mp.solutions.hands
 hands = mp_hands.Hands()
 mp_draw = mp.solutions.drawing_utils
-capture = cv2.VideoCapture(0)
+capture = cv2.VideoCapture(1)
 
 while True:
     success, img = capture.read()
@@ -40,7 +40,7 @@ while True:
                     break
             if a:
                 print(f"{label} hand -> Gesture: A")
-                cv2.putText(img, "A", (cx - 20, cy - 50), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 255, 0), 3)
+                cv2.putText(img, "A", (cx - 20, cy - 80), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 255, 0), 3)
 
             b = True
             for tip, pip in zip([8, 12, 16, 20],  [6, 10, 14, 18]): 
@@ -49,7 +49,7 @@ while True:
                     break
             if b:
                 print(f"{label} hand -> Gesture: B")
-                cv2.putText(img, "B", (cx - 20, cy - 50), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 0, 0), 3)
+                cv2.putText(img, "B", (cx - 20, cy - 80), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 0, 0), 3)
 
             c = True
             for tip, pip in zip([8, 12, 16, 20], [6, 10, 14, 18]): 
@@ -73,7 +73,7 @@ while True:
 
             if c and thumb_position_ok:
                 print(f"{label} hand -> Gesture: C")
-                cv2.putText(img, "C", (cx - 20, cy - 50), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 255), 3)
+                cv2.putText(img, "C", (cx - 20, cy - 80), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 255), 3)
 
 
     cv2.imshow("Gesture Tracking", img)
