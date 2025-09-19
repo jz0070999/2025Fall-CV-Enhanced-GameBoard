@@ -1,0 +1,73 @@
+import cv2
+import mediapipe as mp
+import csv
+import os
+
+SELFIE_CAMERA = True
+
+mp_hands = mp.solutions.hands
+hands = mp_hands.Hands()
+mp_draw = mp.solutions.drawing_utils
+
+# creates csv and checks if already exists
+csv_file = "gesture_data.csv"
+file_exists = os.path.isfile(csv_file)
+
+# if no dataset, one is created
+# first col is label = sign letter
+# next col is x, y, z coords index out of 21 positions
+# such as x0, y0, z0, x1, y1, z1 ... x20, y20, z20
+if not file_exists:
+    with open(csv_file, mode='w', newline='') as file:
+        writer = csv.writer(file)
+        header = ['label']
+        for i in range(21):
+              header += [f"x{i}", f"y{i}", f"z{i}"]
+        writer.writerow(header)
+
+
+capture = cv2.VideoCapture(0)
+
+print("Press 'a', 'b', or 'c' to record a sample. Press 'q' to quit.")
+
+while True:
+    success, img = capture.read()
+    if not success:
+        break
+
+    img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    results = hands.process(img_rgb)
+
+    if results.multi_hand_landmarks:
+        for hand_landmarks in results.multi_hand_landmarks:
+            mp_draw.draw_landmarks(img, hand_landmarks, mp_hands.HAND_CONNECTIONS)
+
+            # simple list of all landmark
+            landmarks = []
+            for lm in hand_landmarks.landmark:
+                landmarks.extend([lm.x, lm.y, lm.z])
+
+            key = cv2.waitKey(1) & 0xFF
+            if key == ord("a"):
+                with open(csv_file, mode='a', newline='') as file:
+                    writer = csv.writer(file)
+                    writer.writerow(['A'] + landmarks)
+                print("Recorded sample for A")
+            elif key == ord("b"):
+                with open(csv_file, mode='a', newline='') as file:
+                    writer = csv.writer(file)
+                    writer.writerow(['B'] + landmarks)
+                print("Recorded sample for B")
+            elif key == ord("c"):
+                with open(csv_file, mode='a', newline='') as file:
+                    writer = csv.writer(file)
+                    writer.writerow(['C'] + landmarks)
+                print("Recorded sample for C")
+
+    cv2.imshow("Gesture Collection", img)
+
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
+
+capture.release()
+cv2.destroyAllWindows()
