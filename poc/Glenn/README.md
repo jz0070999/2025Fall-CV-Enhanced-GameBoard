@@ -14,9 +14,9 @@ Run:
 python hand_tracking.py
 ```
 
-- Shows webcam feed with hand skeleton + handedness labels.
-- Console prints index fingertip coordinates.
-- Press **`q`** to exit (make sure the camera window is selected).
+- Shows webcam feed with hand skeleton + handedness labels
+- Console prints index fingertip coordinates
+- Press **`q`** to exit (make sure the camera window is selected)
 
 ## Selfie Camera Note
 If you are using a webcam facing you, set:
@@ -46,6 +46,6 @@ python gesture_tracking.py
 - Console prints detected gesture.
 - Press **`q`** to exit (make sure the camera window is selected).
 
-##Notes
+## Notes
 - This PoC uses simple rule-based checks.
 - Gestures may misclassify depending on hand position or lighting
