@@ -10,7 +10,7 @@ hands = mp_hands.Hands()
 mp_draw = mp.solutions.drawing_utils
 
 # creates csv and checks if already exists
-csv_file = "gesture_data.csv"
+csv_file = os.path.join("poc", "Glenn", "gesture_data.csv")
 file_exists = os.path.isfile(csv_file)
 
 # if no dataset, one is created
