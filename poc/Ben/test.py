@@ -1,5 +1,9 @@
 import cv2
 import numpy as np
+import os
+
+
+script_dir = os.path.dirname(os.path.abspath(__file__))
 
 # -----------------------------
 # Utility: Alpha blending
@@ -25,23 +29,23 @@ bf = cv2.BFMatcher(cv2.NORM_HAMMING)
 cards_to_track = [
     {
         "name": "pokemon",
-        "template": cv2.imread("poc/Ben/pokemonCardback.jpg"),
-        "overlay": cv2.imread("poc/Ben/928.png", cv2.IMREAD_UNCHANGED)
+        "template": cv2.imread(os.path.join(script_dir,"pokemonCardback.jpg")),
+        "overlay": cv2.imread(os.path.join(script_dir,"928.png"), cv2.IMREAD_UNCHANGED)
     },
     {
         "name": "magic",
-        "template": cv2.imread("poc/Ben/magicCardback.jpg"),
-        "overlay": cv2.imread("poc/Ben/magic.png", cv2.IMREAD_UNCHANGED)
+        "template": cv2.imread(os.path.join(script_dir,"magicCardback.jpg")),
+        "overlay": cv2.imread(os.path.join(script_dir,"magic.png"), cv2.IMREAD_UNCHANGED)
     },
     {
         "name": "cosmoem",
-        "template": cv2.imread("poc/Ben/solageo.png"),
-        "overlay": cv2.imread("poc/Ben/Cosmoem.png", cv2.IMREAD_UNCHANGED)
+        "template": cv2.imread(os.path.join(script_dir,"solageo.png")),
+        "overlay": cv2.imread(os.path.join(script_dir,"Cosmoem.png"), cv2.IMREAD_UNCHANGED)
     },
     {
         "name": "magic",
-        "template": cv2.imread("poc/Ben/cherubi.jpg"),
-        "overlay": cv2.imread("poc/Ben/cherrim.png", cv2.IMREAD_UNCHANGED)
+        "template": cv2.imread(os.path.join(script_dir,"cherubi.jpg")),
+        "overlay": cv2.imread(os.path.join(script_dir,"cherrim.png"), cv2.IMREAD_UNCHANGED)
     }
 ]
 
@@ -59,7 +63,7 @@ MIN_MATCH_COUNT = 15  # tweak this
 # -----------------------------
 # Video Capture
 # -----------------------------
-cap = cv2.VideoCapture(1)
+cap = cv2.VideoCapture(0)
 
 while True:
     ret, frame = cap.read()
