@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>LLM Game Coach Demo</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .board { display: grid; grid-template-columns: repeat(3, 60px); gap: 2px; margin: 20px 0; }
+        .cell {
+            width: 60px; height: 60px; border: 1px solid black;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; cursor: pointer; background: white;
+        }
+        .cell:hover { background: #f0f0f0; }
+        button { padding: 10px 20px; margin: 10px 5px; }
+        #coaching {
+            border: 1px solid #ccc; padding: 15px; margin: 20px 0;
+            min-height: 100px; background: #f9f9f9; white-space: pre-wrap;
+        }
+        .container { max-width: 600px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>LLM Game Coach Demo</h1>
+
+        <div class="board" id="board">
+            <div class="cell" onclick="makeMove(0)"></div>
+            <div class="cell" onclick="makeMove(1)"></div>
+            <div class="cell" onclick="makeMove(2)"></div>
+            <div class="cell" onclick="makeMove(3)"></div>
+            <div class="cell" onclick="makeMove(4)"></div>
+            <div class="cell" onclick="makeMove(5)"></div>
+            <div class="cell" onclick="makeMove(6)"></div>
+            <div class="cell" onclick="makeMove(7)"></div>
+            <div class="cell" onclick="makeMove(8)"></div>
+        </div>
+
+        <div>
+            <button onclick="getCoaching()">Coach Me!</button> //Button that will send api coach call
+            <button onclick="resetGame()">Reset Game</button> //Reset the x's and o's
+        </div>
+
+        <p id="status">Your turn (X)</p>
+
+        <div id="coaching">Click "Coach Me!" to get AI analysis...</div> //Text box for coaching advice
+    </div>
+
+    <script>
+        let board = ['', '', '', '', '', '', '', '', ''];
+        let currentPlayer = 'X';
+        let gameActive = true;
+        let moveCount = 0; //Count total moves made so far :: player moves is always / 2 since opponent moves automatically
+
+        function makeMove(index) {
+            if (board[index] !== '' || !gameActive) return;
+
+            board[index] = currentPlayer;
+            document.querySelectorAll('.cell')[index].textContent = currentPlayer;
+            moveCount++;
+
+            if (checkWinner()) {
+                document.getElementById('status').textContent = currentPlayer + ' wins!';
+                gameActive = false;
+                return;
+            }
+
+            if (moveCount === 9) {
+                document.getElementById('status').textContent = 'Tie game!';
+                gameActive = false;
+                return;
+            }
+
+            currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+            document.getElementById('status').textContent = currentPlayer + "'s turn";
+
+            // Simple AI move for O
+            if (currentPlayer === 'O' && gameActive) {
+                setTimeout(makeAIMove, 500);
+            }
+        }
+
+        function makeAIMove() { //Make a pseudo random move as the opponent
+            const available = board.map((cell, i) => cell === '' ? i : null).filter(x => x !== null);
+            if (available.length > 0) {
+                const move = available[Math.floor(Math.random() * available.length)];
+                makeMove(move);
+            }
+        }
+
+        function checkWinner() { //First 3 x or o in a row wins
+            const lines = [
+                [0,1,2], [3,4,5], [6,7,8], //rows
+                [0,3,6], [1,4,7], [2,5,8], //columns
+                [0,4,8], [2,4,6] //diagonals
+            ];
+
+            return lines.some(line => {
+                const [a,b,c] = line;
+                return board[a] && board[a] === board[b] && board[a] === board[c]; //Check all 3 are the same X or O
+            });
+        }
+
+        function formatBoard() {
+            let result = '';
+            for (let i = 0; i < 9; i++) {
+                if (i % 3 === 0 && i > 0) result += '\n';
+                result += (board[i] || '_');
+                if (i % 3 < 2) result += ' | ';
+            }
+            return result;
+        }
+
+        async function getCoaching() {
+            if (moveCount === 0) { //Coach only if moves > 1
+                document.getElementById('coaching').textContent = 'Make some moves first!';
+                return;
+            }
+
+            document.getElementById('coaching').textContent = 'Getting AI coaching...';
+
+            try {
+                const response = await fetch('/coach', { //Create the post request
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        board_state: formatBoard(), //String version of the board state
+                        move_count: Math.ceil(moveCount / 2) //X moves only
+                    })
+                });
+
+                const data = await response.json();
+                document.getElementById('coaching').textContent = data.coaching;
+
+            } catch (error) {
+                document.getElementById('coaching').textContent = 'Error getting coaching: ' + error.message;
+            }
+        }
+
+        function resetGame() {
+            board = ['', '', '', '', '', '', '', '', ''];
+            currentPlayer = 'X';
+            gameActive = true;
+            moveCount = 0;
+
+            document.querySelectorAll('.cell').forEach(cell => cell.textContent = '');
+            document.getElementById('status').textContent = 'Your turn (X)';
+            document.getElementById('coaching').textContent = 'Click "Coach Me!" to get AI analysis...';
+        }
+    </script>
+</body>
+</html>
