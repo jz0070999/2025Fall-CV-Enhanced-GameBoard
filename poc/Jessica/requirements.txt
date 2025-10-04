@@ -1,0 +1,3 @@
+# Core MediaPipe stack
+mediapipe
+opencv-python
