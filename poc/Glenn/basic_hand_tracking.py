@@ -79,9 +79,10 @@ cv2.destroyAllWindows()
 # y
 #     0.0 = top edge
 #     1.0 = bottom edge
-# z
-#     -0.1 = close to camera
-#     -1.0 = far from camera
+# z coordinate is the relative depth to the wrist node. Not a pixel space like x and y
+# z < 0 if finger is closer to the camera than the wrist node
+# z = 0 if finger is the same distance from camera as the wrist node
+# z > 0 if finger is farther from the camera than the wrist node
 
 
 # when using selfie style camera left and right handedness is flipped
