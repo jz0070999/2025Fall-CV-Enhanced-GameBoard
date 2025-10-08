@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "v1.0",
+  "eventId": "b90336c8-f18f-460f-ad5c-e88d5a17722b",
+  "eventType": "llm.request",
+  "timestamp": "2025-10-07T23:59:50Z",
+  "module": "llm",
+  "data": {
+    "prompt": "Summarize last event",
+    "temperature": 0.3,
+    "context": {
+      "score": 10
+    }
+  }
+}

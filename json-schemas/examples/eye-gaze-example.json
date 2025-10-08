@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "v1.0",
+  "eventId": "b7ebada8-1956-462b-913d-b30aab66202b",
+  "eventType": "eye.gaze",
+  "timestamp": "2025-10-07T23:59:50Z",
+  "module": "eye",
+  "data": {
+    "gazePoint": {
+      "x": 0.42,
+      "y": 0.58
+    },
+    "stability": 0.83
+  }
+}
