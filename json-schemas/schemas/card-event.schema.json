@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "card-event.schema.json",
+  "title": "CardDetectedEvent",
+  "description": "Event emitted when a card is recognized in the camera feed.",
+  "allOf": [
+    {
+      "$ref": "base-event.schema.json"
+    }
+  ],
+  "properties": {
+    "eventType": {
+      "const": "card.detected"
+    },
+    "module": {
+      "const": "card"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "Canonical card id/name (e.g., 'wizard')"
+        },
+        "confidence": {
+          "$ref": "base-event.schema.json#/$defs/confidence"
+        },
+        "bbox": {
+          "$ref": "base-event.schema.json#/$defs/bbox"
+        }
+      },
+      "required": [
+        "value",
+        "confidence"
+      ]
+    }
+  }
+}
