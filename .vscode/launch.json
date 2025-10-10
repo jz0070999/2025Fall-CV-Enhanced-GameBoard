@@ -5,10 +5,10 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python Debugger: eyeTrackingDemo",
+            "name": "Python Debugger: irisDetection",
             "type": "debugpy",
             "request": "launch",
-            "program": "poc/Jessica/eyeTrackingDemo.py",
+            "program": "poc/Jessica/irisDetection.py",
             "console": "internalConsole"
         }
     ]
