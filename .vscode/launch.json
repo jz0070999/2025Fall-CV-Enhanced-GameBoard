@@ -5,11 +5,24 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python Debugger: irisDetection",
+            "name": "Debug: Backend (app.main)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "uvicorn",
+            "args": [
+                "app.main:app",
+                "--reload"
+            ],
+            "python": "${workspaceFolder}/.venv/bin/python",
+            "cwd": "${workspaceFolder}/backbone",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Debug: irisDetection (poc/Jessica)",
             "type": "debugpy",
             "request": "launch",
             "program": "poc/Jessica/irisDetection.py",
-            "console": "internalConsole"
-        }
+            "console": "integratedTerminal"
+        },
     ]
 }

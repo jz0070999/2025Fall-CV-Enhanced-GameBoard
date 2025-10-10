@@ -14,7 +14,6 @@ dist/
 *.egg-info/
 
 # IDEs and editors
-.vscode/
 .idea/
 *.swp
 

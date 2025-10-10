@@ -2,3 +2,5 @@ fastapi
 uvicorn
 websockets
 requests
+mediapipe
+opencv-python
