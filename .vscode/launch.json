@@ -18,11 +18,22 @@
             "console": "integratedTerminal"
         },
         {
-            "name": "Debug: irisDetection (poc/Jessica)",
+            "name": "Debug: iris_detection (3D)",
             "type": "debugpy",
             "request": "launch",
-            "program": "poc/Jessica/irisDetection.py",
+            "module": "app.iris_detection_3d",
+            "python": "${workspaceFolder}/.venv/bin/python",
+            "cwd": "${workspaceFolder}/backbone",
             "console": "integratedTerminal"
         },
+        {
+            "name": "Debug: iris_detection (2D)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "app.iris_detection_2d",
+            "python": "${workspaceFolder}/.venv/bin/python",
+            "cwd": "${workspaceFolder}/backbone",
+            "console": "integratedTerminal"
+        }
     ]
 }
