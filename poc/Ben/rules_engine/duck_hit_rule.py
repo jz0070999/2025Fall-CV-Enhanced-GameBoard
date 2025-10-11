@@ -1,5 +1,5 @@
 import math
-from .base_rule import BaseRule
+from base_rule import BaseRule
 
 def is_collision(click_pos, duck_pos, radius):
     dx = click_pos[0] - duck_pos[0]
@@ -14,10 +14,10 @@ class duckhitrule(BaseRule):
         click = context["event"]["coordinates"]
         duck = context["game_state"]["ducks"]
 
-        if is_collision(click, duck['position', duck["radius"]]):
+        if is_collision(click, duck['position'], duck["radius"]):
             return {
                 "valid": True,
-                "Reason": "Duck was hit.",
+                "reason": "Duck was hit.",
                 "effects": {"score_increase": 10}
             } 
         else:
