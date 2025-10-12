@@ -18,19 +18,10 @@
             "console": "integratedTerminal"
         },
         {
-            "name": "Debug: iris_detection (3D)",
+            "name": "Debug: iris_detection",
             "type": "debugpy",
             "request": "launch",
-            "module": "app.iris_detection_3d",
-            "python": "${workspaceFolder}/.venv/bin/python",
-            "cwd": "${workspaceFolder}/backbone",
-            "console": "integratedTerminal"
-        },
-        {
-            "name": "Debug: iris_detection (2D)",
-            "type": "debugpy",
-            "request": "launch",
-            "module": "app.iris_detection_2d",
+            "module": "app.iris_detection",
             "python": "${workspaceFolder}/.venv/bin/python",
             "cwd": "${workspaceFolder}/backbone",
             "console": "integratedTerminal"

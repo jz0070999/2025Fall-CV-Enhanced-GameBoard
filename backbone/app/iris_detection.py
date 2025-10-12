@@ -3,47 +3,9 @@ import mediapipe as mp
 import cv2
 import numpy as np
 import time
-import pyautogui
-
-# disable the corner failsafe so the mouse can move anywhere
-pyautogui.FAILSAFE = False
-
-# get the screen resolution
-screen_w, screen_h = pyautogui.size()
-cursor_on = False
-# starting time 
-t0 = time.time()
-frames = 0
-fps = 0.0
-
-# will hold calibration matrix later 
-calib_matrix = None
-
-
-# used to track if we're currently calibrating
-is_calibrating = False
-
-# five points to look at during calibration: four corners + center
-targets = [
-    (0.06, 0.06),
-    (0.94, 0.06), 
-    (0.94, 0.94), 
-    (0.06, 0.94), 
-    (0.50, 0.50)
-]
-
-# store gaze ratios and their matching screen coordinates
-gaze_points = []
-screen_points = []
-
-# placeholder for the calibration result (used to map gaze to screen coords)
-mapping_matrix = []
-
-
-
 
 # NOTE: This implementation is adapted from examples found in the MediaPipe FaceMesh documentation
-# and various GitHub repositories (e.x original iris-tracking demos). I modified the iris landmark
+# and various GitHub repositories (e.g. original iris-tracking demos). I modified the iris landmark
 # indices (468-477) to match the current refined landmark model.
 
 # Based on GitHub demos (e.g. FaceMesh iris examples) and tutorials:
@@ -166,7 +128,7 @@ def draw_crosshair(image, center=None, size=20, gap=10, color=(0,0,255), thickne
 
 
 # start capturing webcam frames 
-capture = cv2.VideoCapture(1, cv2.CAP_AVFOUNDATION)
+capture = cv2.VideoCapture(0, cv2.CAP_AVFOUNDATION)
 smoothed_left_iris = None
 smoothed_right_iris = None
 
@@ -262,17 +224,6 @@ while True:
         norm_x = float(np.clip(norm_x, 0.0, 1.0))
         norm_y = float(np.clip(norm_y, 0.0, 1.0))
 
-        # map normalized gaze (0 to 1) to real screen coordinates
-        screen_x = int(norm_x * screen_w - 1)
-        screen_y = int(norm_y * screen_h - 1)
-
-        if cursor_on:
-            pyautogui.moveTo(screen_x, screen_y)
-
-        # show the mapped coordinates
-        cv2.putText(frame, f"screen=({screen_x}, {screen_y})", (10, 120),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
-
         # map to pixels with a small edge margin
         crosshair_x = int(norm_x * (width  - 2 * MARGIN) + MARGIN)
         crosshair_y = int(norm_y * (height - 2 * MARGIN) + MARGIN)
@@ -291,7 +242,7 @@ while True:
 
 
     cv2.imshow("MediaPipe Iris Tracking", frame)
-    # press f to quit like he said in the YouTube video 
+    # press 'f' to quit like he said in the YouTube video 
 
     if cv2.waitKey(1) & 0xFF == ord('f'):
         break  # Exit the loop when 'f' is pressed
@@ -299,4 +250,3 @@ while True:
 
 capture.release()
 cv2.destroyAllWindows()
-
