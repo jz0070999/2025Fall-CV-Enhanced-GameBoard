@@ -4,3 +4,6 @@ websockets
 requests
 mediapipe
 opencv-python
+numpy
+tensorflow
+python-multipart
