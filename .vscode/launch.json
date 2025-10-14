@@ -18,11 +18,13 @@
             "console": "integratedTerminal"
         },
         {
-            "name": "Debug: irisDetection (poc/Jessica)",
+            "name": "Debug: irisDetection",
             "type": "debugpy",
             "request": "launch",
-            "program": "poc/Jessica/irisDetection.py",
+            "module": "app.iris_detection",
+            "python": "${workspaceFolder}/.venv/bin/python",
+            "cwd": "${workspaceFolder}/backbone",
             "console": "integratedTerminal"
-        },
+        }
     ]
 }
