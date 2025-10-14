@@ -18,7 +18,7 @@
             "console": "integratedTerminal"
         },
         {
-            "name": "Debug: iris_detection",
+            "name": "Debug: irisDetection",
             "type": "debugpy",
             "request": "launch",
             "module": "app.iris_detection",

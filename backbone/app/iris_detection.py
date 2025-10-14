@@ -1,5 +1,9 @@
 # Eye Tracking using MediaPipe and OpenCV
 import mediapipe as mp
+from mediapipe.tasks import python
+from mediapipe.tasks.python import vision
+from mediapipe.tasks.python import text
+from mediapipe.tasks.python import audio
 import cv2
 import numpy as np
 import time
@@ -22,10 +26,20 @@ import time
 # tracks live calibration values and smoothed gaze data while the program runs
 # smoothing reduces jitter caused by small frame-to-frame variations in iris tracking
 
+# Program uses Media Pipe's Face Mesh Model
+# Face Mesh Model looks at your web camera feed and assigns 
+# 468 landmarks on the face, some of the landmark indices are around the eyes
+# which is what we are interested in for eye tracking
+# specifically 468-477 mark your pupil area
+
+# Media Pipe gives you the iris center (x, y) inside the web camera image -- eye data 
+# When you look all the way to the left, x = 0
+# When you look all the way to the right, x = 1
 # x as a placeholder value for eye calibration
-min_x, max_x = 1.0, 0.0  
+min_x, max_x = 0.0, 1.0
 # y as a placeholder value for eye calibration
-min_y, max_y = 1.0, 0.0
+# 
+min_y, max_y = 0.0, 1.0
 smoothed_cursor = None
 # MARGIN is padding around the window edges to keep the crosshair visible
 MARGIN = 24
@@ -70,6 +84,7 @@ RIGHT_EYE_TOP, RIGHT_EYE_BOTTOM = 386, 374
 
 LEFT_IRIS = [468, 469, 470, 471, 472]
 RIGHT_IRIS = [473, 474, 475, 476, 477]
+
 
 # Helper functions 
 def convert_to_pixels(landmark, width, height):
@@ -129,8 +144,6 @@ def draw_crosshair(image, center=None, size=20, gap=10, color=(0,0,255), thickne
 
 # start capturing webcam frames 
 capture = cv2.VideoCapture(0, cv2.CAP_AVFOUNDATION)
-smoothed_left_iris = None
-smoothed_right_iris = None
 
  # Figure out how far the iris is between the two corners of the eye 
 def get_ratio_between_points(iris_center, corner_a, corner_b): 
@@ -206,8 +219,8 @@ while True:
         # If you did not reverse them, the right eye's "gaze direction" would be backwards 
         left_eye_horizontal_ratio = get_ratio_between_points(smoothed_left_iris, left_eye_outer, left_eye_inner)
         right_eye_horizontal_ratio = get_ratio_between_points(smoothed_right_iris, right_eye_inner, right_eye_outer)
-        left_eye_vertical_ratio = get_ratio_between_points(tuple(np.int32(smoothed_left_iris)), left_eye_top, left_eye_bottom)
-        right_eye_vertical_ratio = get_ratio_between_points(tuple(np.int32(smoothed_right_iris)), right_eye_top, right_eye_bottom)
+        left_eye_vertical_ratio  = get_ratio_between_points(smoothed_left_iris,  left_eye_top,  left_eye_bottom)
+        right_eye_vertical_ratio = get_ratio_between_points(smoothed_right_iris, right_eye_top, right_eye_bottom)
         
         # Combine both eyes into one overall average
         gaze_ratio_x = (left_eye_horizontal_ratio + right_eye_horizontal_ratio) / 2.0
@@ -228,25 +241,43 @@ while True:
         crosshair_x = int(norm_x * (width  - 2 * MARGIN) + MARGIN)
         crosshair_y = int(norm_y * (height - 2 * MARGIN) + MARGIN)
 
-        # (optional) smooth the crosshair for steadier motion
+        # Smooth out the crosshair movement
         cursor_s = smooth_point(smoothed_cursor, (crosshair_x, crosshair_y), alpha=0.2)
-        cx, cy = (crosshair_x, crosshair_y) if cursor_s is None else tuple(np.int32(cursor_s))
+        cx, cy = (tuple(np.int32(cursor_s)) if cursor_s is not None else (crosshair_x, crosshair_y))
+
+        # draw red crosshair in the middle of where the player is looking
+        draw_crosshair(frame, (crosshair_x, crosshair_y), 24, 10, (0, 0, 255), 2)
+
+        # show gaze ratios on the screen
+        text1 = f"gx = {gaze_ratio_x:.2f} gy = {gaze_ratio_y:.2f}"
+        cv2.putText(frame, text1, (10, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+        
+        text2 = f"minX = {min_x:.2f}, maxX = {max_x: .2f}, minY = {min_y:.2f}, maxY = {max_y: .2f}"
+        cv2.putText(frame, text2, (10, 90), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
 
     
-        # draw the red crosshair on the screen
-        draw_crosshair(frame, center=(crosshair_x, crosshair_y), size=24, gap=10, color=(0, 0, 255), thickness=2)
-        cv2.putText(frame, f"gx={gaze_ratio_x:.2f} gy={gaze_ratio_y:.2f}", (10, 60),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (30, 255, 30), 2)
-        cv2.putText(frame, f"minX={min_x:.2f} maxX={max_x:.2f}  minY={min_y:.2f} maxY={max_y:.2f}", (10, 90),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (30, 255, 30), 2)
+        # Get the iris coordinates 
+        left_x = int(smoothed_left_iris[0])
+        left_y = int (smoothed_left_iris[1])
+        right_x = int(smoothed_right_iris[0])
+        right_y = int(smoothed_right_iris[1])
 
+        # Display them on the screen
+        cv2.putText(frame, f"Left iris: ({left_x}, {left_y})", (10, height - 40),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (200, 100, 255), 2)
+        cv2.putText(frame, f"Right iris: ({right_x}, {right_y})", (10, height - 10),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (200, 100, 255), 2)
 
     cv2.imshow("MediaPipe Iris Tracking", frame)
     # press 'f' to quit like he said in the YouTube video 
 
-    if cv2.waitKey(1) & 0xFF == ord('f'):
+    key = cv2.waitKey(1) & 0xFF
+    if key == ord('f'):
         break  # Exit the loop when 'f' is pressed
-
-
+    # elif key == ord('c'):
+        # recalibrate gaze range 
+        # min_x, max_x = gaze_ratio_x, gaze_ratio_x
+        #min_y, max_y = gaze_ratio_y, gaze_ratio_y
+        
 capture.release()
 cv2.destroyAllWindows()
