@@ -1,0 +1,144 @@
+import cv2
+import mediapipe as mp
+import time, random, math
+
+TARGET_RADIUS_PX = 48
+PINCH_THRESHOLD_PX = 40
+HIT_COOLDOWN_S = 0.3
+MOVE_ON_HIT = True
+ROUND_TIME_S = 60
+CAM_INDEX = 0
+MIRROR_FEED = True
+FONT = cv2.FONT_HERSHEY_SIMPLEX
+
+mp_hands = mp.solutions.hands
+mp_drawing = mp.solutions.drawing_utils
+
+def dist(p1, p2):
+    return math.hypot(p1[0]-p2[0], p1[1]-p2[1])
+
+def random_target(w, h, r):
+    return (
+        random.randint(r + 30, w - r - 30),
+        random.randint(r + 30, h - r - 30)
+    )
+
+def main():
+    cap = cv2.VideoCapture(CAM_INDEX)
+    if not cap.isOpened():
+        print("Could not open webcam.")
+        return
+
+    ok, frame = cap.read()
+    if not ok:
+        print("No camera frames available.")
+        return
+
+    h, w = frame.shape[:2]
+    target = random_target(w, h, TARGET_RADIUS_PX)
+    score = 0
+    last_shot_t = 0.0
+    flash_until = 0.0
+    start_t = time.time()
+    end_t = start_t + ROUND_TIME_S if ROUND_TIME_S > 0 else float("inf")
+
+    hands = mp_hands.Hands(
+        static_image_mode=False,
+        max_num_hands=2,
+        min_detection_confidence=0.5,
+        min_tracking_confidence=0.5
+    )
+
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+
+            if MIRROR_FEED:
+                frame = cv2.flip(frame, 1)
+            h, w = frame.shape[:2]
+
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            result = hands.process(rgb)
+
+            cross = None
+            pinch_now = False
+            pinch_dist_px = None
+
+            if result.multi_hand_landmarks:
+                hand = result.multi_hand_landmarks[0]
+                lm = hand.landmark
+                ix, iy = int(lm[8].x * w), int(lm[8].y * h)
+                tx, ty = int(lm[4].x * w), int(lm[4].y * h)
+                cross = (ix, iy)
+                pinch_dist_px = dist((ix, iy), (tx, ty))
+                if pinch_dist_px <= PINCH_THRESHOLD_PX:
+                    pinch_now = True
+
+                mp_drawing.draw_landmarks(
+                    frame, hand, mp_hands.HAND_CONNECTIONS,
+                    mp_drawing.DrawingSpec(color=(0, 255, 255), thickness=1, circle_radius=1),
+                    mp_drawing.DrawingSpec(color=(0, 200, 200), thickness=1)
+                )
+
+            now = time.time()
+            flash_active = now < flash_until
+
+            if flash_active:
+                cv2.circle(frame, target, TARGET_RADIUS_PX, (0, 255, 0), -1)
+                cv2.circle(frame, target, TARGET_RADIUS_PX + 5, (255, 255, 255), 2)
+            else:
+                cv2.circle(frame, target, TARGET_RADIUS_PX, (0, 0, 255), 2)
+                cv2.circle(frame, target, int(TARGET_RADIUS_PX * 0.6), (0, 0, 255), 2)
+                cv2.circle(frame, target, int(TARGET_RADIUS_PX * 0.3), (0, 0, 255), 2)
+
+            if cross:
+                cx, cy = cross
+                cv2.line(frame, (cx-12, cy), (cx+12, cy), (255, 255, 0), 2)
+                cv2.line(frame, (cx, cy-12), (cx, cy+12), (255, 255, 0), 2)
+                cv2.circle(frame, (cx, cy), 6, (255, 255, 0), 2)
+                if pinch_dist_px is not None:
+                    cv2.putText(frame, f"pinch:{int(pinch_dist_px)}",
+                                (cx+15, cy-10), FONT, 0.45, (255, 255, 0), 1, cv2.LINE_AA)
+
+            if cross and pinch_now and (now - last_shot_t) > HIT_COOLDOWN_S:
+                last_shot_t = now
+                if dist(cross, target) <= TARGET_RADIUS_PX:
+                    score += 1
+                    flash_until = now + 0.25
+                    if MOVE_ON_HIT:
+                        target = random_target(w, h, TARGET_RADIUS_PX)
+
+            cv2.rectangle(frame, (10, 10), (230, 60), (0, 0, 0), -1)
+            cv2.putText(frame, f"Score: {score}", (20, 45),
+                        FONT, 0.9, (255, 255, 255), 2, cv2.LINE_AA)
+
+            if ROUND_TIME_S > 0:
+                remaining = max(0, int(end_t - now))
+                cv2.putText(frame, f"Time: {remaining}s", (20, 65),
+                            FONT, 0.6, (200, 200, 200), 1, cv2.LINE_AA)
+                if remaining == 0:
+                    overlay = frame.copy()
+                    cv2.rectangle(overlay, (0, int(h*0.35)), (w, int(h*0.65)), (0, 0, 0), -1)
+                    frame = cv2.addWeighted(overlay, 0.6, frame, 0.4, 0)
+                    msg = f"Round Over! Final Score: {score}"
+                    size = cv2.getTextSize(msg, FONT, 1.0, 2)[0]
+                    cv2.putText(frame, msg, ((w - size[0]) // 2, h // 2),
+                                FONT, 1.0, (255, 255, 255), 2, cv2.LINE_AA)
+                    cv2.imshow("Duck Hunt – Overlay", frame)
+                    cv2.waitKey(2500)
+                    break
+
+            cv2.imshow("Duck Hunt – Overlay", frame)
+            key = cv2.waitKey(1) & 0xFF
+            if key == 27:
+                break
+
+    finally:
+        hands.close()
+        cap.release()
+        cv2.destroyAllWindows()
+
+if __name__ == "__main__":
+    main()
