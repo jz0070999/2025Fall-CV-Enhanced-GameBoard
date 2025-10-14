@@ -17,6 +17,19 @@ dist/
 .idea/
 *.swp
 
+# VS Code specific files
+.vscode/
+*.code-workspace
+.history/
+# Training data for model
+training_data/
+data/
+dataset/
+*.jpg
+*.jpeg
+*.png
+*.gif
+
 # OS files
 .DS_Store
 Thumbs.db
