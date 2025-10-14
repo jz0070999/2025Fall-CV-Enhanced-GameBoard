@@ -1,14 +1,11 @@
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, File, UploadFile
 from fastapi.responses import JSONResponse
 from typing import List, Callable, Awaitable
-<<<<<<< HEAD
-
-=======
 import base64 
 import time
 import json
 from ml_model.gesture_recognizer import gesture_recognizer
->>>>>>> 1cb2afd (Adding 2 new files and adding requirements to requirements.txt, and main.py endpoint methods and import.)
+
 # FastAPI Backbone Service
 # - /health_check: quick status check
 # - /event: POST endpoint for JSON events
@@ -63,10 +60,8 @@ async def websocket_endpoint(websocket: WebSocket):
             await event_bus.publish(data) # publish incoming messages to event bus
             await websocket.send_json({"echo": data})
     except WebSocketDisconnect:
-<<<<<<< HEAD
         print("WebSocket disconnected")
-=======
-        print("WebSocket disconnected")
+
 
 
 #Rest endpoint (probably easier for testing)
@@ -135,5 +130,3 @@ async def gesture_websocket(websocket: WebSocket):
     except Exception as e:
         print(f"WebSocket error: {e}")
         await websocket.close()
-        
->>>>>>> 1cb2afd (Adding 2 new files and adding requirements to requirements.txt, and main.py endpoint methods and import.)
