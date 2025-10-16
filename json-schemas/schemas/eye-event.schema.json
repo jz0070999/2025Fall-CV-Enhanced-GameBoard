@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "eye-event.schema.json",
+  "title": "EyeEvent",
+  "description": "Eye-tracking events including gaze, fixation, and blink.",
+  "allOf": [
+    {
+      "$ref": "base-event.schema.json"
+    }
+  ],
+  "properties": {
+    "eventType": {
+      "enum": [
+        "eye.gaze",
+        "eye.fixation",
+        "eye.blink"
+      ]
+    },
+    "module": {
+      "const": "eye"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gazePoint": {
+          "$ref": "base-event.schema.json#/$defs/normPoint"
+        },
+        "fixationDurationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stability": {
+          "$ref": "base-event.schema.json#/$defs/confidence"
+        }
+      }
+    }
+  }
+}

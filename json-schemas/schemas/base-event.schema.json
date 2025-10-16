@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "base-event.schema.json",
+  "title": "BaseEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "description": "Standard envelope for all recognition events.",
+  "$defs": {
+    "bbox": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number",
+          "minimum": 0
+        },
+        "h": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "description": "Pixel-space bounding box"
+    },
+    "normPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "description": "Normalized coordinates in [0,1]"
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Score 0..1"
+    }
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^v\\d+\\.\\d+$",
+      "description": "e.g., v1.0"
+    },
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "eventType": {
+      "type": "string",
+      "description": "e.g., card.detected, ocr.recognized, eye.gaze, llm.response"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "module": {
+      "type": "string",
+      "enum": [
+        "card",
+        "ocr",
+        "eye",
+        "llm"
+      ]
+    },
+    "data": {
+      "type": "object",
+      "description": "Module-specific payload"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "eventType",
+    "timestamp",
+    "module",
+    "data"
+  ]
+}

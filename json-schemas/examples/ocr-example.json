@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "v1.0",
+  "eventId": "dba02349-b731-4e76-adc4-f8dc32fc36dd",
+  "eventType": "ocr.recognized",
+  "timestamp": "2025-10-07T23:59:50Z",
+  "module": "ocr",
+  "data": {
+    "recognizedText": "DRAGON",
+    "confidence": 0.94
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "llm-event.schema.json",
+  "title": "LLMEvent",
+  "description": "Language model request/response events.",
+  "allOf": [
+    {
+      "$ref": "base-event.schema.json"
+    }
+  ],
+  "oneOf": [
+    {
+      "title": "LLM Request",
+      "properties": {
+        "eventType": {
+          "const": "llm.request"
+        },
+        "module": {
+          "const": "llm"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "prompt": {
+              "type": "string"
+            },
+            "context": {
+              "type": "object"
+            },
+            "temperature": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            }
+          },
+          "required": [
+            "prompt"
+          ]
+        }
+      },
+      "required": [
+        "eventType",
+        "module",
+        "data"
+      ]
+    },
+    {
+      "title": "LLM Response",
+      "properties": {
+        "eventType": {
+          "const": "llm.response"
+        },
+        "module": {
+          "const": "llm"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "intents": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "$ref": "base-event.schema.json#/$defs/confidence"
+                  },
+                  "slots": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          },
+          "required": [
+            "text"
+          ]
+        }
+      },
+      "required": [
+        "eventType",
+        "module",
+        "data"
+      ]
+    }
+  ]
+}

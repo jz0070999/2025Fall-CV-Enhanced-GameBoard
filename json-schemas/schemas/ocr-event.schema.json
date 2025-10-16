@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ocr-event.schema.json",
+  "title": "OCREvent",
+  "description": "Event emitted when OCR recognizes predefined text or symbols on a card.",
+  "allOf": [
+    {
+      "$ref": "base-event.schema.json"
+    }
+  ],
+  "properties": {
+    "eventType": {
+      "const": "ocr.recognized"
+    },
+    "module": {
+      "const": "ocr"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "recognizedText": {
+          "type": "string"
+        },
+        "confidence": {
+          "$ref": "base-event.schema.json#/$defs/confidence"
+        }
+      },
+      "required": [
+        "recognizedText",
+        "confidence"
+      ]
+    }
+  }
+}

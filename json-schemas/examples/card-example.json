@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "v1.0",
+  "eventId": "9ef31711-282a-489a-8583-4a423285cd48",
+  "eventType": "card.detected",
+  "timestamp": "2025-10-07T23:59:50Z",
+  "module": "card",
+  "data": {
+    "value": "wizard",
+    "confidence": 0.9,
+    "bbox": {
+      "x": 120,
+      "y": 80,
+      "w": 220,
+      "h": 300
+    }
+  }
+}
