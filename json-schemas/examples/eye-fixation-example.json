@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "v1.0",
+  "eventId": "1b644d10-72c0-4108-b4df-f8849f4d559a",
+  "eventType": "eye.fixation",
+  "timestamp": "2025-10-07T23:59:50Z",
+  "module": "eye",
+  "data": {
+    "gazePoint": {
+      "x": 0.5,
+      "y": 0.5
+    },
+    "fixationDurationMs": 420
+  }
+}

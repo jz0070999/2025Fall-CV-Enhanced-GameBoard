@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "v1.0",
+  "eventId": "2842366e-fad6-4140-8a89-b039ce861b4e",
+  "eventType": "llm.response",
+  "timestamp": "2025-10-07T23:59:50Z",
+  "module": "llm",
+  "data": {
+    "text": "Great shot! +10 points.",
+    "intents": [
+      {
+        "name": "award_points",
+        "score": 0.9,
+        "slots": {
+          "points": 10
+        }
+      }
+    ]
+  }
+}
