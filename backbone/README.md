@@ -69,10 +69,10 @@ It provides a FastAPI server with REST and WebSocket endpoints, plus an in-memor
     source .venv/bin/activate
     ```
 
-2. From inside the `backbone/` folder in your terminal, run:
+2. From inside the `2025Fall-CV-Enhanced-GameBoard/` folder in your terminal, run:
 
     ```
-    python -m uvicorn app.main:app --reload
+    python -m uvicorn backbone.app.main:app --reload
     ```
     - This command works on all platforms (Windows, macOS, Linux).
     - The server will start at: [http://127.0.0.1:8000](http://127.0.0.1:8000)  
