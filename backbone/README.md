@@ -22,8 +22,7 @@ It provides a FastAPI server with REST and WebSocket endpoints, plus an in-memor
    ```bash
    git clone https://github.com/GSU-CS-Software-Engineering/2025Fall-CV-Enhanced-GameBoard.git
    ```
-
-2. Open a terminal in **Visual Studio Code** and navigate to the `backbone/` folder:  
+iuv2. Open a terminal in **Visual Studio Code** and navigate to the `backbone/` folder:  
    ```powershell
    cd backbone
    ```

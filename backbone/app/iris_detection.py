@@ -141,9 +141,62 @@ def draw_crosshair(image, center=None, size=20, gap=10, color=(0,0,255), thickne
     # center dot
     cv2.circle(image, (x, y), 2, color, -1, cv2.LINE_AA)
 
+def draw_gaze_rays_2d(
+        frame, left_eye_outer, left_eye_inner, 
+        right_eye_inner, right_eye_outer,
+        left_iris_center, right_iris_center, 
+        length=140, color =(0, 255, 255), thickness=2):
+    # eye centers: left-center, right-center, midpoint of the corners
+    Lc = ((left_eye_outer[0] + left_eye_inner[0]) // 2, (left_eye_outer[1] + left_eye_inner[1]) // 2)
+    Rc = ((right_eye_outer[0] + right_eye_inner[0]) // 2, (right_eye_outer[1] + right_eye_inner[1]) // 2)
+  
+    # per-eye 2D direction (iris - center of eye)
+    Ld = np.array([left_iris_center[0] - Lc[0], left_iris_center[1] - Lc[1]], dtype=np.float32)
+    Rd = np.array([right_iris_center[0] - Rc[0], right_iris_center[1] - Rc[1]], dtype=np.float32)
+
+    # normalize the direction of each eye
+    # Normalization in computer vision means making the vector have 
+    # a length of 1, so you keep the direction but remove the magnitude 
+    for d in (Ld, Rd):
+        # Find how long the vector is (its magnitude or norm)
+        n = np.linalg.norm(d) 
+        if n > 0.000001:
+            # Divide by its length to make the length = 1
+            d[:] = d / n 
+        else: 
+            # If the vector is basically zero (no eye movement is detected) skip
+            return 
+        
+    # Combine both eyes' directions into one average direction
+    # D = average direction of both eyes (left + right)
+    D = (Ld + Rd) * 0.5
+
+    # Make sure that this new average direction also has length = 1
+    n = np.linalg.norm(D)
+    if n <= 0.000001:
+        return 
+    D /= n # make it a unit vector again 
+
+    # Find the midpoint between both eyes
+    O = ((Lc[0] + Rc[0]) // 2, (Lc[1] + Rc[1]) // 2)
+
+    # Calculate the endpoints of the gaze line 
+    # Think of this like drawing a laser beam 
+    # One point slightly behind the eye P0
+    # One point far in front of the eye P1
+    P0 = (int(O[0] - D[0] * 0.35 * length), int(O[1] - D[1] * 0.35 * length))
+    P1 = (int(O[0] + D[0] * length), int(O[1] + D[1] * length))
+
+    # Draw the gaze line on the frame
+    cv2.line(frame, P0, O, color, 1) #short line behind the eyes
+    cv2.circle(frame, O, 3, (255, 255, 255), -1) # small white dot at the center
+    cv2.line(frame, O, P1, color, thickness) # long line showing where the user is looking
 
 # start capturing webcam frames 
 capture = cv2.VideoCapture(0, cv2.CAP_AVFOUNDATION)
+
+# Flipping the visual output horizontally 
+MIRROR_VIEW = True
 
  # Figure out how far the iris is between the two corners of the eye 
 def get_ratio_between_points(iris_center, corner_a, corner_b): 
@@ -213,7 +266,15 @@ while True:
         cv2.line(frame, left_eye_outer, left_eye_inner, (100, 200, 255), 1)
         cv2.line(frame, right_eye_inner, right_eye_outer, (100, 200, 255), 1)
 
-       
+        draw_gaze_rays_2d(
+            frame, left_eye_outer, left_eye_inner, 
+            right_eye_inner, right_eye_outer, 
+            tuple(np.int32(smoothed_left_iris)), 
+            tuple(np.int32(smoothed_right_iris)), 
+            length=140
+        )
+
+    
         # Measure each eye separately
         # You reverse the right eye points because the landmarks are mirrored on your face
         # If you did not reverse them, the right eye's "gaze direction" would be backwards 
@@ -268,7 +329,17 @@ while True:
         cv2.putText(frame, f"Right iris: ({right_x}, {right_y})", (10, height - 10),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (200, 100, 255), 2)
 
-    cv2.imshow("MediaPipe Iris Tracking", frame)
+    # There is a live video frame called frame, raw camera image 
+    # I want my screen to look like a bathroom mirror, so MIRROR_VIEW = True, flip the frame sideways before showing it
+    # How the code works in general: If MIRROR_VIEW is True, flip the image horizontally (left-right)
+    # Otherwise, just use the image as-is
+    if MIRROR_VIEW:
+        # Flip the image horizontally (like a selfie)
+        view = cv2.flip(frame, 1)
+    else: 
+        # Keep the image normal (not mirrored)
+        view = frame
+    cv2.imshow("MediaPipe Iris Tracking", view)
     # press 'f' to quit like he said in the YouTube video 
 
     key = cv2.waitKey(1) & 0xFF
