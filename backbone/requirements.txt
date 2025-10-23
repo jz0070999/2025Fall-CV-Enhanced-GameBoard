@@ -9,3 +9,4 @@ scipy
 numpy
 tensorflow
 python-multipart
+jsonschema

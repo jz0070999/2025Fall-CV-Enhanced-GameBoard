@@ -5,6 +5,8 @@ import base64
 import time
 import json
 from ml_model.gesture_recognizer import gesture_recognizer
+from backbone.app.orchestrator import Orchestrator
+from contextlib import asynccontextmanager
 
 # FastAPI Backbone Service
 # - /health_check: quick status check
@@ -12,7 +14,16 @@ from ml_model.gesture_recognizer import gesture_recognizer
 # - /ws: WebSocket endpoint for live events
 # Events flow through EventBus -> Consumers
 
-app = FastAPI(title="Backbone Pipeline")
+async def lifespan(app: FastAPI):
+    # Startup logic
+    await orchestrator.start()
+    yield
+    #shutdown logic
+    # maybe add await orchestrator.queue.put(None)
+    # to clear resources from queue before shutting down server
+    print("[Orchestrator] Shutting down...")
+
+app = FastAPI(title="Backbone Pipeline", lifespan=lifespan)
 
 #simple in memory event bus
 class EventBus:
@@ -31,6 +42,10 @@ class EventBus:
 
 # global event bus instance
 event_bus = EventBus()
+
+#create orchestrator and subscribe it to the event bus
+orchestrator = Orchestrator(event_bus)
+event_bus.subscribe(orchestrator.handle_event)
 
 # Example consumer, justs logs events
 async def log_consumer(event: dict):

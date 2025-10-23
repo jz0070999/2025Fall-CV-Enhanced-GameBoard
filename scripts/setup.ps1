@@ -4,10 +4,10 @@
 python -3.11 -m venv .venv
 
 # Activate virtual environment
-.\.venv\Scripts\Activate.ps1
+& .\.venv\Scripts\Activate.ps1
 
 # Install dependencies
-pip install --upgrade pip
-pip install -r requirements.txt
+& .\.venv\Scripts\python.exe -m pip install --upgrade pip
+& .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
 Write-Host "Virtual environment '.venv' has been set up and dependencies installed."
