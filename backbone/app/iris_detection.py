@@ -1,5 +1,8 @@
 # Eye Tracking using MediaPipe and OpenCV
 import mediapipe as mp
+import os
+
+from . import gaze_producer
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 from mediapipe.tasks.python import text
@@ -50,6 +53,8 @@ MARGIN = 24
 mp_face_mesh = mp.solutions.face_mesh
 mp_drawing = mp.solutions.drawing_utils
 mp_styles = mp.solutions.drawing_styles
+# Add MediaPipe Face Detection for per-frame confidence
+mp_face_detection = mp.solutions.face_detection
 
 # Initialize Face Mesh detector
 face_mesh = mp_face_mesh.FaceMesh(
@@ -62,6 +67,12 @@ face_mesh = mp_face_mesh.FaceMesh(
     # 0 means no face detected.
     min_detection_confidence=0.5,
     min_tracking_confidence=0.5
+)
+
+# Initialize Face Detection (to retrieve per-frame face confidence)
+face_detector = mp_face_detection.FaceDetection(
+    model_selection=0,
+    min_detection_confidence=0.5
 )
 
 # Landmark indices
@@ -87,6 +98,10 @@ RIGHT_IRIS = [473, 474, 475, 476, 477]
 
 
 # Helper functions 
+def clamp(value, min_value, max_value):
+    """Clamp a value between a minimum and maximum."""
+    return max(min_value, min(value, max_value))
+
 def convert_to_pixels(landmark, width, height):
     """Convert normalized landmark coordinates to pixel coordinates."""
     pixel_coordinates = (int(landmark.x * width), int(landmark.y * height))
@@ -229,7 +244,13 @@ while True:
 
     height, width = frame.shape[:2]
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    # Run Face Detection for confidence and Face Mesh for landmarks
+    results_fd = face_detector.process(rgb)
     results = face_mesh.process(rgb)
+    # Derive a face confidence value (0.0–1.0); use the highest detection score if multiple
+    face_conf = 0.0
+    if results_fd and results_fd.detections:
+        face_conf = float(max(d.score[0] for d in results_fd.detections))
 
     if results.multi_face_landmarks:
         face = results.multi_face_landmarks[0].landmark 
@@ -304,11 +325,15 @@ while True:
 
         # Smooth out the crosshair movement
         cursor_s = smooth_point(smoothed_cursor, (crosshair_x, crosshair_y), alpha=0.2)
+        smoothed_cursor = cursor_s  # Update the global smoothed_cursor so file writer can use it
         cx, cy = (tuple(np.int32(cursor_s)) if cursor_s is not None else (crosshair_x, crosshair_y))
 
         # draw red crosshair in the middle of where the player is looking
         draw_crosshair(frame, (crosshair_x, crosshair_y), 24, 10, (0, 0, 255), 2)
 
+        # Show face detection confidence on screen
+        cv2.putText(frame, f"face conf = {face_conf:.2f}", (10, 30),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
         # show gaze ratios on the screen
         text1 = f"gx = {gaze_ratio_x:.2f} gy = {gaze_ratio_y:.2f}"
         cv2.putText(frame, text1, (10, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
@@ -328,6 +353,11 @@ while True:
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (200, 100, 255), 2)
         cv2.putText(frame, f"Right iris: ({right_x}, {right_y})", (10, height - 10),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (200, 100, 255), 2)
+        
+        if smoothed_cursor is not None:
+            norm_x = clamp(smoothed_cursor[0] / width, 0.0, 1.0)
+            norm_y = clamp(smoothed_cursor[1] / height, 0.0, 1.0)
+            gaze_producer.make_gaze_event(norm_x, norm_y, conf=face_conf)
 
     # There is a live video frame called frame, raw camera image 
     # I want my screen to look like a bathroom mirror, so MIRROR_VIEW = True, flip the frame sideways before showing it
