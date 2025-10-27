@@ -10,21 +10,14 @@ script_dir = os.path.dirname(os.path.abspath(__file__))
 # --- Card border templates ---
 cards_to_track = [
     {
-        "name": "border_pokemon",
-        "template": cv2.imread(os.path.join(script_dir, "pokemonCardback.jpg")),
+        "name": "Card_Back",
+        "template": cv2.imread(os.path.join(script_dir, "cardback.jpg")),
         "color": (0, 0, 255),  # red
         "smooth_buffer": deque(maxlen=10)  # how many frames are saved, higher # more smoothed, less # more quick computing
-    },
-    
-    {
-        "name": "border_magic",
-        "template": cv2.imread(os.path.join(script_dir, "magicCardback.jpg")),
-        "color": (0, 255, 0),  # green
-        "smooth_buffer": deque(maxlen=5)
     }
 ]
 
-orb = cv2.ORB_create(nfeatures=1750)
+orb = cv2.ORB_create(nfeatures=1000)
 bf = cv2.BFMatcher(cv2.NORM_HAMMING)
 
 for card in cards_to_track:
@@ -46,7 +39,7 @@ def send_event(card_name, corners):
 
         try:
             resp = requests.post("http://127.0.0.1:8000/event", json=event)
-            print(f"[EVENT] sent {card_name}: {corners} {resp.status_code}")
+            print(f"[EVENT] sent {card_name}: {corners}, Response: {resp.status_code}")
         except Exception as e:
             print(f"[ERROR] failed to send event: {e}")
     threading.Thread(target=_send, daemon=True).start()
