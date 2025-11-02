@@ -22,6 +22,10 @@ import time
 # tracks live calibration values and smoothed gaze data while the program runs
 # smoothing reduces jitter caused by small frame-to-frame variations in iris tracking
 
+# Media Pipe gives you the iris center (x, y) inside the web camera image -- eye data 
+# When you look all the way to the left, x = 0
+# When you look all the way to the right, x = 1
+# x as a placeholder value for eye calibration
 # x as a placeholder value for eye calibration
 min_x, max_x = 1.0, 0.0  
 # y as a placeholder value for eye calibration
