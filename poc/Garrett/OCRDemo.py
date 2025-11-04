@@ -10,16 +10,27 @@ Live OCR demo with smoothing:
 import cv2
 import pytesseract
 import numpy as np
-from collections import deque, Counter
+from collections import deque, Counter, defaultdict
+import json
+import time
+import requests
+import uuid
+from datetime import datetime, timezone
 
-# telling where tesseract is installed
-pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR/tesseract.exe"  # path to tesseract executable
 
 # Tesseract config 
 TESSERACT_CONFIG = r'--oem 3 --psm 6'  # oem 3 = default engine(LSTM), psm 6 = block of text
 
 # history of OCR results
 history = deque(maxlen=5)
+
+# predefined vocabulary (placeholder)
+CARD_VOCAB = {"WIZARD", "DUCK", "HAND", "FIST", "HEALTH", "POINTS"}
+
+# normalize text for matching
+def _norm(s: str) -> str:
+    return (s or "").strip().upper()
 
 # cleans up each frame for better OCR
 def preprocess_for_ocr(frame):
@@ -34,7 +45,6 @@ def preprocess_for_ocr(frame):
     kernel = np.ones((2, 2), np.uint8) 
     th = cv2.morphologyEx(th, cv2.MORPH_CLOSE, kernel)
     return th
-
 
 def run_ocr(ocr_image):
     """
@@ -62,7 +72,7 @@ def run_ocr(ocr_image):
             conf = float(data['conf'][i])
         except:
             conf = -1 # sometimes conf is missing
-        if conf < 30:  # too weak 
+        if conf < 20:  # too weak 
             continue
         # bounding box
         x, y, w, h = (
@@ -71,11 +81,13 @@ def run_ocr(ocr_image):
             data['width'][i],
             data['height'][i]
         )
-        # tuple
-        results.append((text, conf, (x, y, w, h)))
+
+        if _norm(text) not in CARD_VOCAB:
+            continue
+
+        results.append((_norm(text), conf, (x, y, w, h)))
 
     return results
-
 
 def draw_smooth(frame, history, min_support = 3):
     """
@@ -105,17 +117,87 @@ def draw_smooth(frame, history, min_support = 3):
             # returns display image
     return frame
 
+# JSON events
+def stable_events(history, frame_idx, min_support=3):
+    if not history: # needed
+        return []
+    #counter and confidence lists
+    counts = Counter()
+    confs = defaultdict(list)
+    last_bbox = {}
+    # iterate through history
+    for frame_res in history:
+        seen = set() # avoid double counting in same frame
+        for t, c, b in frame_res:
+            if t in seen:
+                continue
+            seen.add(t)
+            counts[t] += 1
+            confs[t].append(c)
+            last_bbox[t] = b
+    events = [] # list of events
+    for t, n in counts.items(): # checking if stable
+        if n >= min_support:
+            x, y, w, h = last_bbox.get(t, (0, 0, 0, 0))
+            avg_conf = float(np.mean(confs[t])) if confs[t] else 0.0
+            events.append({ # structure of event (internal)
+                "eventType": "card",
+                "value": t,
+                "confidence": round(avg_conf, 2),
+                "bbox": {"x": int(x), "y": int(y), "w": int(w), "h": int(h)},
+                "countInWindow": int(n)
+            })
+    return events
+
+API_BASE = "http://127.0.0.1:8000"  # server
+session = requests.Session()         # reusing TCP connection (faster)
+
+def post_event(event: dict) -> bool:
+    """
+    Send a single OCR event to POST /event.
+    Returns True if the server responded OK, else False (non-fatal).
+    """
+    try:
+        payload = dict(event)
+        # Preserve the event's ISO8601 timestamp; add a separate epoch for ordering if needed
+        payload["timestamp"] = time.time()
+        resp = session.post(f"{API_BASE}/event", json=payload, timeout=0.5)
+        resp.raise_for_status()       # errors
+        return True
+    except requests.RequestException as e:
+        # crash log
+        print(f"[WARN] POST /event failed: {e}")
+        return False
+
+def _iso_utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+def build_ocr_event(recognized_text: str, tess_conf_0_100: float) -> dict:
+    # required schema
+    return {
+        "schemaVersion": "v1.0",
+        "eventId": str(uuid.uuid4()),
+        "eventType": "ocr.recognized",
+        "timestamp": _iso_utc_now(),
+        "module": "ocr",
+        "data": {
+            "recognizedText": (recognized_text or "").strip().upper(),
+            "confidence": round(float(tess_conf_0_100) / 100.0, 2)  # convert 0..100 -> 0..1
+        }
+    }
 
 def main():
-    seen_words = set()  # track words already printed
-    cap = cv2.VideoCapture(0)  # webcam
+    cap = cv2.VideoCapture(1)  # webcam
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 320)  # set width
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)  # set height
     # needed
     if not cap.isOpened():
         print("ERROR: Could not open camera.")
         return
 
     frame_count = 0 # count frames
-    PROCESS_EVERY_N = 5  # OCR every 5 frames
+    PROCESS_EVERY_N = 8  # OCR every N frames
+    emitted_tokens = set()
 
     while True:
         ret, frame = cap.read() # read frame
@@ -126,22 +208,20 @@ def main():
         display_frame = frame.copy()  # copy frame so we can draw on it, preserving original
 
         if frame_count % PROCESS_EVERY_N == 0:
-            # on every 5th frame we:
+            # on every Nth frame we:
             ocr_img = preprocess_for_ocr(frame) # preprocess
             results = run_ocr(ocr_img) # OCR
             history.append(results) # add to history
 
-            # prints OCR results for this frame
-            if results:  # only prints if OCR found anything
-                print("OCR Results this frame:")
-                for text, conf, (x, y, w, h) in results:
-                    print(f"{text} (confidence {int(conf)})")
-
-            # recognizes and prints new words
-            for text, conf, (x, y, w, h) in results:
-                if text not in seen_words:
-                    print(f"New word detected: {text} (confidence {int(conf)})")
-                    seen_words.add(text)
+            events = stable_events(history, frame_count, min_support=3)
+            for evt in events:
+                t = evt["value"]
+                if t not in emitted_tokens:
+                    # build schema-compliant event and emit/post
+                    data = build_ocr_event(evt["value"], evt["confidence"])
+                    print(json.dumps(data))
+                    post_event(data) # post events to backbone
+                    emitted_tokens.add(t)
 
         # draw results from history
         if history:
@@ -157,7 +237,6 @@ def main():
     # clean
     cap.release()
     cv2.destroyAllWindows()
-
 
 if __name__ == "__main__":
     main()

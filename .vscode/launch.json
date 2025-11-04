@@ -5,11 +5,26 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python Debugger: eyeTrackingDemo",
+            "name": "Debug: Backend (app.main)",
             "type": "debugpy",
             "request": "launch",
-            "program": "poc/Jessica/eyeTrackingDemo.py",
-            "console": "internalConsole"
+            "module": "uvicorn",
+            "args": [
+                "app.main:app",
+                "--reload"
+            ],
+            "python": "${workspaceFolder}/.venv/bin/python",
+            "cwd": "${workspaceFolder}/backbone",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Debug: irisDetection",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "app.iris_detection",
+            "python": "${workspaceFolder}/.venv/bin/python",
+            "cwd": "${workspaceFolder}/backbone",
+            "console": "integratedTerminal"
         }
     ]
 }

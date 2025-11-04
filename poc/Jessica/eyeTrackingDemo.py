@@ -277,6 +277,7 @@ while True:
             # take a slice of the old position
             + (1 - SMOOTH_ALPHA) * avg_horizontal_position_of_eyes
         )
+        avg_horizontal_position_of_eyes = smoothed_horizontal_eye_position
 
         # Make a new variable named current_region
         # pick_region_with_margin() function looks at the total width of the camera frame and
@@ -373,5 +374,5 @@ while True:
 
 # close the webcam
 cap.release()
-# close any windows that OpenCV opened 
+# close any windows that OpenCV opened
 cv2.destroyAllWindows()
