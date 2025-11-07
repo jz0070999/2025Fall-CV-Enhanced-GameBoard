@@ -30,6 +30,7 @@ for card in cards_to_track:
 
 MIN_MATCH_COUNT = 20
 
+'''
 def send_event(card_name, corners):
     def _send():
         event = {
@@ -43,7 +44,7 @@ def send_event(card_name, corners):
         except Exception as e:
             print(f"[ERROR] failed to send event: {e}")
     threading.Thread(target=_send, daemon=True).start()
-
+'''
 # --- Video capture ---
 cap = cv2.VideoCapture(0)
 
@@ -95,7 +96,7 @@ while True:
 
                 cv2.putText(frame, card["name"], tuple(np.int32(avg_corners[0][0])), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 2)
 
-                send_event(card["name"], corner_coords)
+                # send_event(card["name"], corner_coords)
 
     cv2.imshow("Border Tracking", frame)
     if cv2.waitKey(1) == 27:
