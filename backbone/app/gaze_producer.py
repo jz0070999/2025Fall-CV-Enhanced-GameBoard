@@ -1,80 +1,40 @@
-# gaze_producer.py 
-import os 
-import re
-import time 
-import json
-import argparse
-import requests 
-from datetime import datetime 
-import uuid 
+import time
+from typing import Optional
+from datetime import datetime
+import uuid
 
-#  Configuration settings 
-# The file where your gaze coordinates (nx, ny) are written
-gaze_file_path = os.path.join(
-    os.path.dirname(os.path.dirname(__file__)), "screen_position.txt"
-)
+from backbone.app import iris_detection
+from backbone.utils.capture_util import get_video_capture_api
 
-# The backend API route that Glenn’s orchestrator is listening on
-event_api_url = os.environ.get("EVENT_API_URL", "http://127.0.0.1:8000/event")
+_GAZE_STATE = iris_detection.GazeEstimationState()
 
-# How many times per second to send data (frames per second)
-send_rate_fps = float(os.environ.get("GAZE_SEND_RATE", 15))
 
-# Each run of your producer gets a unique session ID (helps backend keep track of who’s playing)
-session_id = os.environ.get("SESSION_ID", str(uuid.uuid4()))
+class EyeEventResult:
+    def __init__(self, nx: float, ny: float, confidence: float):
+        self.nx = nx
+        self.ny = ny
+        self.confidence = confidence
+        self.error = confidence == 0.0
+
+    def is_error(self):
+        return self.error
+
+    def __str__(self):
+        return make_gaze_event(self.nx, self.ny, self.confidence)
+
 
 # Label for identifying which module this data came from
-module_name = "eye"
+MODULE_NAME = "eye"
 
-# Helper functions
+# Builds a JSON event in the required schema using the gaze data
 
-# Reads the latest gaze coordinates from the text file 
-# The iris tracker keeps updating this file with something like 
-# "0.52, 0.47". 
-# It returns two numbers between 0 and 1 (nx, ny) representing
-# the normalized gaze position on the screen.
-def read_gaze_file():
-    try: 
-        # open the text file and read everything 
-        with open(gaze_file_path, "r") as file:
-            data = file.read().strip()
 
-        # If the file is empty, stop 
-        if data == "":
-            print("Gaze file is empty.")
-            return None
-        
-        # Split the data into nx and ny
-        parts = data.split(",")
-        if len(parts) != 2:
-            print("Gaze file format is incorrect.")
-            return None
-        
-        # Convert to float
-        nx = float(parts[0])
-        ny = float(parts[1])
-
-        # Keep nx and ny between 0 and 1
-        nx = max(0.0, min(1.0, nx))
-        ny = max(0.0, min(1.0, ny))
-        return (nx, ny)
-    
-    except FileNotFoundError:
-        print(f"{gaze_file_path} not found. Run your iris script first.")
-        return None
-
-    except Exception as e:
-        print(f"Error reading gaze file: {e}")
-        return None
-
-# Another helper function that builds the JSON event in the shape 
-# that Kari's schema expects 
 def make_gaze_event(nx, ny, conf):
     event = {
         "schemaVersion": "v1.0",
         "eventId": str(uuid.uuid4()),
         "timestamp": datetime.utcnow().isoformat() + "Z",
-        "module": module_name,
+        "module": MODULE_NAME,
         "eventType": "eye.gaze",
         "data": {
             "gazePoint": {"x": nx, "y": ny}
@@ -83,90 +43,118 @@ def make_gaze_event(nx, ny, conf):
     # stability is optional meaning we only add it if we have a value for it
     if conf is not None:
         event["data"]["stability"] = conf
-    return event    
+    return event
 
-def post_event_to_orchestrator(event):
-    """
-    Post event to orchestrator with debounce protection.
-    Returns True if sent, False if debounced or failed.
-    """
-    # Extract gaze coordinates for debounce check
-    gaze_point = event.get("data", {}).get("gazePoint", {})
-    nx = gaze_point.get("x")
-    ny = gaze_point.get("y")
-    
-    if nx is None or ny is None:
-        return False
-    
-    # Debounce check
-    if not _should_send_event(nx, ny):
-        # log debounced event for verification
-        try:
-            print(f"[gaze_producer] debounced @ {time.time():.3f} x={nx:.3f} y={ny:.3f}")
-        except Exception:
-            pass
-        return True  # Treat as success (debounced, not an error)
-    
+
+def detect_gaze(image_bytes: bytes, state: Optional[iris_detection.GazeEstimationState] = None) -> EyeEventResult:
+    """Detect iris location and gaze from encoded image bytes."""
+    if image_bytes is None:
+        return EyeEventResult(0.0, 0.0, 0.0)
+
     try:
-        response_from_the_server = requests.post(
-            event_api_url,
-            json=event,
-            headers={
-                "Content-Type": "application/json",
-                "X-Session-Id": session_id
-            },
-            # Wait up to 3 seconds for a response from the server before giving up
-            timeout=3.0,
-        )
-        # When you send something to a server, it always replies with a status code
-        # Every web server responds to requests with an HTTP status code
-        # 200 means OK, everything went well
-        # so 200 - 299 means success
-        # 400 means client error (you did something wrong)
-        # 404 means not found
-        # 500 means server error 
-        if 200 <= response_from_the_server.status_code < 300:
-            try:
-                print(f"[gaze_producer] sent @ {time.time():.3f} x={nx:.3f} y={ny:.3f} status={response_from_the_server.status_code}")
-            except Exception:
-                pass
-            return True 
-        else: 
-            # This means the server answered us, but it said something went wrong.
-            # response_from_the_server.status_code is a number like 404 or 500 
-            # that tells us what happened 
-            print("The server did not accept the event.")
-            print("Status code:", response_from_the_server.status_code)
-            print("Message from server:", response_from_the_server.text)
-            return False
+        detection_state = state or _GAZE_STATE
+        nx, ny, conf = iris_detection.detect(image_bytes, detection_state)
+        return EyeEventResult(nx, ny, conf)
+    except Exception:
+        return EyeEventResult(0.0, 0.0, 0.0)
 
-    except Exception as e:
-        print("Error posting event to orchestrator:", e)
-        return False
 
-# Main loop to send at your Frames Per Second 
-def main():
-    print("Starting gaze producer...")
-    print("Session ID:", session_id)
-    print("Reading from:", gaze_file_path)
-    print("Posting to:", event_api_url)
-    print("FPS:", send_rate_fps)
+def demo():
+    """Run a standalone OpenCV demo that visualizes live gaze tracking."""
+    import cv2
+    window_name = "Iris Tracking Demo"
+    # AVFoundation backend gives reliable access to the default Mac camera.
+    cap = cv2.VideoCapture(0, get_video_capture_api())
+    if not cap.isOpened():
+        print("Unable to open the camera stream (index 0).")
+        return
 
-    interval = 1.0 / max(1e-9, send_rate_fps)
-    while True:
-        reading = read_gaze_file()
-        if reading is None:
-            time.sleep(min(interval * 2, 1.0))
-            continue
+    cv2.namedWindow(window_name, cv2.WINDOW_NORMAL | cv2.WINDOW_GUI_NORMAL)
 
-        nx, ny, conf = reading
-        event = make_gaze_event(nx, ny, conf)
-        ok = post_event_to_orchestrator(event)
-        if not ok:
-            # brief pause if server unhappy; then keep trying
-            time.sleep(min(interval * 2, 1.0))
+    state = iris_detection.GazeEstimationState()
+    last_print_ts = 0.0
 
-        time.sleep(interval)
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                print("Failed to grab frame from camera; exiting demo loop.")
+                break
 
-if __name__ == "__main__":
-    main()
+            height, width = frame.shape[:2]
+            result, _face_conf, state = iris_detection.estimate_gaze_from_frame(
+                frame, state
+            )
+
+            if result is None:
+                cv2.putText(
+                    frame, "Face not detected",
+                    (10, 30),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 0, 255),
+                    2,
+                )
+            else:
+                gaze_event = EyeEventResult(
+                    result.norm_x, result.norm_y, result.face_confidence
+                )
+
+                iris_detection.draw_gaze_rays_2d(
+                    frame,
+                    result.left_eye_outer,
+                    result.left_eye_inner,
+                    result.right_eye_inner,
+                    result.right_eye_outer,
+                    result.left_iris,
+                    result.right_iris,
+                )
+
+                iris_detection.draw_crosshair(
+                    frame, result.cursor, 24, 10, (0, 0, 255), 2
+                )
+
+                cv2.putText(
+                    frame,
+                    f"nx={gaze_event.nx:.2f} ny={gaze_event.ny:.2f}",
+                    (10, 30),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 255, 0),
+                    2,
+                )
+                cv2.putText(
+                    frame,
+                    f"face_conf={gaze_event.confidence:.2f}",
+                    (10, 60),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6,
+                    (0, 255, 0),
+                    2,
+                )
+
+                now = time.time()
+                if now - last_print_ts > 0.5:
+                    print(make_gaze_event(
+                        gaze_event.nx, gaze_event.ny, gaze_event.confidence
+                    ))
+                    last_print_ts = now
+
+            cv2.putText(
+                frame,
+                "Press q or ESC to quit",
+                (10, height - 20),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                (255, 255, 255),
+                1,
+            )
+
+            cv2.imshow(window_name, frame)
+            key = cv2.waitKey(1) & 0xFF
+            if key in (27, ord("q")):
+                break
+
+    finally:
+        cap.release()
+        cv2.destroyWindow(window_name)

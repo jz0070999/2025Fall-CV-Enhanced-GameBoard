@@ -102,6 +102,35 @@ async def detect_gesture_rest(file: UploadFile = File(...)):
         "confidence": confidence,
         "detected": gesture is not None and gesture != "none"
     }
+@app.websocket("/ws/gaze")
+async def gaze_websocket(websocket: WebSocket):
+    await websocket.accept()
+    print("Client connected to gaze WebSocket")
+
+    try:
+        while True:
+            data = await websocket.receive_json()
+            message = json.loads(data)
+            # Decode base64 image to bytes
+            image_bytes = base64.b64decode(message["image"])
+            gaze_result = gaze_producer.detect_gaze(image_bytes)
+
+            await event_bus.publish(gaze_result)
+            # Send result back to client immediately
+            response = {
+                "gaze": {
+                    "x": gaze_result.nx,
+                    "y": gaze_result.ny,
+                    "confidence": gaze_result.confidence,
+                },
+                "detected": not gaze_result.is_error(),
+            }
+            await websocket.send_json(response)
+    except WebSocketDisconnect:
+        print("Client disconnected from gaze WebSocket")
+    except Exception as e:
+        print(f"WebSocket error: {e}")
+        await websocket.close()
 
 
 # Websocket endpoint (probably better)
