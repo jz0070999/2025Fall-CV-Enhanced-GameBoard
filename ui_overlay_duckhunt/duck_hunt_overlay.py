@@ -25,6 +25,13 @@ def random_target(w, h, r):
         random.randint(r + 30, h - r - 30)
     )
 
+
+def draw_crosshair(img, center, color=(0, 255, 255)):
+    x, y = center
+    cv2.line(img, (x - 12, y), (x + 12, y), color, 2)
+    cv2.line(img, (x, y - 12), (x, y + 12), color, 2)
+    cv2.circle(img, (x, y), 4, color, 2)
+
 def main():
     cap = cv2.VideoCapture(CAM_INDEX, apiPreference=get_video_capture_api())
     if not cap.isOpened():
@@ -50,6 +57,10 @@ def main():
         min_detection_confidence=0.5,
         min_tracking_confidence=0.5
     )
+
+    # Start background gaze client
+    gaze_client = GazeClient()
+    gaze_client.start()
 
     try:
         while True:
@@ -84,6 +95,9 @@ def main():
                     mp_drawing.DrawingSpec(color=(0, 200, 200), thickness=1)
                 )
 
+            # Send frame to gaze WS (throttled); send the displayed frame so coordinates align
+            gaze_client.send_frame(frame)
+
             now = time.time()
             flash_active = now < flash_until
 
@@ -103,6 +117,15 @@ def main():
                 if pinch_dist_px is not None:
                     cv2.putText(frame, f"pinch:{int(pinch_dist_px)}",
                                 (cx+15, cy-10), FONT, 0.45, (255, 255, 0), 1, cv2.LINE_AA)
+
+            # Draw gaze crosshair (eyes position)
+            latest = gaze_client.get_latest()
+            if latest and latest.get("detected", False):
+                gx = max(0, min(w - 1, int(latest["x"] * w)))
+                gy = max(0, min(h - 1, int(latest["y"] * h)))
+                draw_crosshair(frame, (gx, gy), color=(0, 255, 255))
+                cv2.putText(frame, f"gaze:{latest['confidence']:.2f}", (gx+14, gy-12),
+                            FONT, 0.45, (0, 255, 255), 1, cv2.LINE_AA)
 
             if cross and pinch_now and (now - last_shot_t) > HIT_COOLDOWN_S:
                 last_shot_t = now
@@ -141,6 +164,7 @@ def main():
         hands.close()
         cap.release()
         cv2.destroyAllWindows()
+        gaze_client.stop()
 
 if __name__ == "__main__":
     main()
