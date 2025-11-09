@@ -10,12 +10,44 @@
             "request": "launch",
             "module": "uvicorn",
             "args": [
-                "app.main:app",
-                "--reload"
+                "backbone.app.main:app",
+                "--reload",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "8000"
             ],
             "python": "${workspaceFolder}/.venv/bin/python",
-            "cwd": "${workspaceFolder}/backbone",
+            "console": "internalConsole"
+        },
+        {
+            "name": "Debug: DuckHunt overlay (ui.duck_hunt_overlay)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "ui.duck_hunt_overlay",
             "console": "integratedTerminal"
+        },
+        {
+            "name": "Debug: Gaze Tracking Demo",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "ui.gaze_tracking_demo",
+            "console": "integratedTerminal"
+        }
+    ],
+    "compounds": [
+        {
+            "name": "Launch Backend + Duck Hunt",
+            "configurations": [
+                "Debug: Backend (app.main)",
+                "Debug: DuckHunt overlay (ui.duck_hunt_overlay)"
+            ],
+            "stopAll": true,
+            "presentation": {
+                "hidden": false,
+                "group": "Full Stack",
+                "order": 1
+            }
         }
     ]
 }
