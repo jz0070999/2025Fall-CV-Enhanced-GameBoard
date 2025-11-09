@@ -65,7 +65,7 @@ def detect_card(cam, show_preview=False):
                     #cap.release()
                     if show_preview:
                         cv2.destroyAllWindows()
-                    return [{"name": ref["name"], "coords": coords}]
+                    return coords
 
         if show_preview:
             cv2.imshow("Preview", frame)
