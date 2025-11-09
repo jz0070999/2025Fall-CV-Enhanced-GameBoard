@@ -10,7 +10,6 @@ def detect_cards(cam, show_preview=True):
     MIN_MATCH_COUNT = 15
     FRAME_SCALE = 1.0
     COORD_INTERVAL = 0.5
-    # Always load from the same folder this script is in
     SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
     CACHE_FILE = os.path.join(SCRIPT_DIR, "card_features.npz")
 
@@ -20,7 +19,7 @@ def detect_cards(cam, show_preview=True):
     ref_cards = []
 
     # ----------------------------
-    # STEP 1: Load cached features only
+    # STEP 1: Load cached features
     # ----------------------------
     if not os.path.exists(CACHE_FILE):
         raise FileNotFoundError(f"Missing cached feature file: {CACHE_FILE}")
@@ -37,12 +36,7 @@ def detect_cards(cam, show_preview=True):
         # Rebuild keypoints
         keypoints = [
             cv2.KeyPoint(
-                pt[0][0], pt[0][1],
-                pt[1],        # size
-                pt[2],        # angle
-                pt[3],        # response
-                int(pt[4]),   # octave
-                int(pt[5])    # class_id
+                pt[0][0], pt[0][1], pt[1], pt[2], pt[3], int(pt[4]), int(pt[5])
             )
             for pt in keypoints_data
         ]
@@ -113,6 +107,7 @@ def detect_cards(cam, show_preview=True):
         if detections and (now - last_send_time >= COORD_INTERVAL):
             last_send_time = now
             yield detections
+            return
 
         if show_preview:
             cv2.imshow("Webcam Preview", frame)
