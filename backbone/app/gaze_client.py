@@ -31,9 +31,9 @@ class GazeClient:
     def __init__(
         self,
         uri: str = GAZE_WS_DEFAULT,
-        send_interval_s: float = 0.1,
+        send_interval_s: float = 0.01,
         jpeg_quality: int = 70,
-        double_encode_payload: bool = True,
+        double_encode_payload: bool = False,
     ) -> None:
         self.uri = uri
         self.send_interval_s = send_interval_s
@@ -117,10 +117,16 @@ class GazeClient:
                                 "confidence": float(gaze.get("confidence", 0.0)),
                                 "detected": float(resp.get("detected", False)),
                             }
+                            # Include landmarks if present
+                            if "landmarks" in resp:
+                                latest["landmarks"] = resp["landmarks"]
                             with self._latest_lock:
                                 self._latest = latest
                         except (asyncio.CancelledError, KeyboardInterrupt):
                             raise
+                        except websockets.exceptions.ConnectionClosed as e:
+                            print(f"[GazeClient] Connection closed: {e}. Reconnecting...")
+                            break  # Exit inner loop to reconnect
                         except Exception as e:  # noqa: BLE001
                             print(f"[GazeClient] Loop error: {e}")
                             await asyncio.sleep(0.1)

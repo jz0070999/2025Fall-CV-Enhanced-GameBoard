@@ -114,13 +114,19 @@ async def gaze_websocket(websocket: WebSocket):
 
     try:
         while True:
-            data = await websocket.receive_json()
+            # Receive JSON directly - no need for double parsing
+            data = await websocket.receive_text()
             message = json.loads(data)
             # Decode base64 image to bytes
             image_bytes = base64.b64decode(message["image"])
             gaze_result = gaze_producer.detect_gaze(image_bytes)
 
-            await event_bus.publish(gaze_result)
+            # Publish the gaze event (dict from make_gaze_event)
+            gaze_event = gaze_producer.make_gaze_event(
+                gaze_result.nx, gaze_result.ny, gaze_result.confidence
+            )
+            await event_bus.publish(gaze_event)
+            
             # Send result back to client immediately
             response = {
                 "gaze": {
@@ -130,12 +136,20 @@ async def gaze_websocket(websocket: WebSocket):
                 },
                 "detected": not gaze_result.is_error(),
             }
+            
+            # Include eye landmarks if available
+            if gaze_result.landmarks:
+                response["landmarks"] = gaze_result.landmarks
+            
             await websocket.send_json(response)
     except WebSocketDisconnect:
         print("Client disconnected from gaze WebSocket")
     except Exception as e:
         print(f"WebSocket error: {e}")
-        await websocket.close()
+        try:
+            await websocket.close()
+        except Exception:
+            pass
 
 
 # Websocket endpoint (probably better)

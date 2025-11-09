@@ -429,4 +429,18 @@ def detect(
     return result.norm_x, result.norm_y, result.face_confidence
 
 
+def detect_with_landmarks(
+    image_bytes: bytes,
+    state: Optional[GazeEstimationState] = None,
+) -> Optional[GazeEstimationResult]:
+    """Perform iris detection and return full result including landmarks."""
+    array = np.frombuffer(image_bytes, np.uint8)
+    frame = cv2.imdecode(array, cv2.IMREAD_COLOR)
+    if frame is None:
+        return None
+
+    result, _face_conf, _ = estimate_gaze_from_frame(frame, state)
+    return result
+
+
 cv2.destroyAllWindows()
