@@ -3,6 +3,7 @@ import mediapipe as mp
 import time, random, math
 
 from backbone.utils.capture_util import get_video_capture_api
+from backbone.app.gaze_client import GazeClient
 
 TARGET_RADIUS_PX = 48
 PINCH_THRESHOLD_PX = 40
@@ -15,6 +16,7 @@ FONT = cv2.FONT_HERSHEY_SIMPLEX
 
 mp_hands = mp.solutions.hands
 mp_drawing = mp.solutions.drawing_utils
+
 
 def dist(p1, p2):
     return math.hypot(p1[0]-p2[0], p1[1]-p2[1])

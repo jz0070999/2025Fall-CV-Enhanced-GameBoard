@@ -5,7 +5,7 @@ import base64
 import time
 import json
 from backbone.app import gaze_producer
-from ml_model.gesture_recognizer import gesture_recognizer
+from backbone.ml_model.gesture_recognizer import gesture_recognizer
 from backbone.app.orchestrator import Orchestrator
 from contextlib import asynccontextmanager
 
