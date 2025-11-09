@@ -16,15 +16,6 @@
             "python": "${workspaceFolder}/.venv/bin/python",
             "cwd": "${workspaceFolder}/backbone",
             "console": "integratedTerminal"
-        },
-        {
-            "name": "Debug: irisDetection",
-            "type": "debugpy",
-            "request": "launch",
-            "module": "app.iris_detection",
-            "python": "${workspaceFolder}/.venv/bin/python",
-            "cwd": "${workspaceFolder}/backbone",
-            "console": "integratedTerminal"
         }
     ]
 }
