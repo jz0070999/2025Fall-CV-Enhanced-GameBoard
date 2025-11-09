@@ -18,8 +18,6 @@ dist/
 *.swp
 
 # VS Code specific files
-.vscode/
-*.code-workspace
 .history/
 # Training data for model
 training_data/

@@ -10,6 +10,8 @@ import math
 from scipy.spatial.transform import Rotation as Rscipy
 from collections import deque
 
+from backbone.utils.capture_util import get_video_capture_api
+
 # disable the corner failsafe so the mouse can move anywhere
 pyautogui.FAILSAFE = False
 
@@ -319,7 +321,7 @@ def draw_crosshair(image, center=None, size=20, gap=10, color=(0,0,255), thickne
 
 
 # start capturing webcam frames 
-capture = cv2.VideoCapture(0, cv2.CAP_AVFOUNDATION)
+capture = cv2.VideoCapture(0, get_video_capture_api())
 smoothed_left_iris = None
 smoothed_right_iris = None
 

@@ -2,6 +2,8 @@ import cv2
 import mediapipe as mp
 import time, random, math
 
+from backbone.utils.capture_util import get_video_capture_api
+
 TARGET_RADIUS_PX = 48
 PINCH_THRESHOLD_PX = 40
 HIT_COOLDOWN_S = 0.3
@@ -24,7 +26,7 @@ def random_target(w, h, r):
     )
 
 def main():
-    cap = cv2.VideoCapture(CAM_INDEX)
+    cap = cv2.VideoCapture(CAM_INDEX, apiPreference=get_video_capture_api())
     if not cap.isOpened():
         print("Could not open webcam.")
         return

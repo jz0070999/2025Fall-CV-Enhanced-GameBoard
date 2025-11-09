@@ -86,6 +86,27 @@ def make_gaze_event(nx, ny, conf):
     return event    
 
 def post_event_to_orchestrator(event):
+    """
+    Post event to orchestrator with debounce protection.
+    Returns True if sent, False if debounced or failed.
+    """
+    # Extract gaze coordinates for debounce check
+    gaze_point = event.get("data", {}).get("gazePoint", {})
+    nx = gaze_point.get("x")
+    ny = gaze_point.get("y")
+    
+    if nx is None or ny is None:
+        return False
+    
+    # Debounce check
+    if not _should_send_event(nx, ny):
+        # log debounced event for verification
+        try:
+            print(f"[gaze_producer] debounced @ {time.time():.3f} x={nx:.3f} y={ny:.3f}")
+        except Exception:
+            pass
+        return True  # Treat as success (debounced, not an error)
+    
     try:
         response_from_the_server = requests.post(
             event_api_url,
@@ -105,6 +126,10 @@ def post_event_to_orchestrator(event):
         # 404 means not found
         # 500 means server error 
         if 200 <= response_from_the_server.status_code < 300:
+            try:
+                print(f"[gaze_producer] sent @ {time.time():.3f} x={nx:.3f} y={ny:.3f} status={response_from_the_server.status_code}")
+            except Exception:
+                pass
             return True 
         else: 
             # This means the server answered us, but it said something went wrong.

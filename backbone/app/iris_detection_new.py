@@ -13,6 +13,8 @@ from mediapipe.tasks.python import vision
 from mediapipe.framework.formats import landmark_pb2
 import numpy as np
 
+from backbone.utils.capture_util import get_video_capture_api
+
 # Landmark indices
 LEFT_EYE_OUTER, LEFT_EYE_INNER = 33, 133
 RIGHT_EYE_INNER, RIGHT_EYE_OUTER = 362, 263
@@ -134,7 +136,7 @@ def run(model: str, num_faces: int,
     # MARGIN is padding around the window edges to keep the crosshair visible
     MARGIN = 24
 
-    cap = cv2.VideoCapture(camera_id, apiPreference=cv2.CAP_AVFOUNDATION)
+    cap = cv2.VideoCapture(camera_id, apiPreference=get_video_capture_api())
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
 

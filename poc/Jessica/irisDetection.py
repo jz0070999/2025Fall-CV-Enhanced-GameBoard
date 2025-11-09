@@ -4,6 +4,8 @@ import cv2
 import numpy as np
 import time
 
+from backbone.utils.capture_util import get_video_capture_api
+
 # NOTE: This implementation is adapted from examples found in the MediaPipe FaceMesh documentation
 # and various GitHub repositories (e.g. original iris-tracking demos). I modified the iris landmark
 # indices (468-477) to match the current refined landmark model.
@@ -132,7 +134,7 @@ def draw_crosshair(image, center=None, size=20, gap=10, color=(0,0,255), thickne
 
 
 # start capturing webcam frames 
-capture = cv2.VideoCapture(0, cv2.CAP_AVFOUNDATION)
+capture = cv2.VideoCapture(0, get_video_capture_api())
 smoothed_left_iris = None
 smoothed_right_iris = None
 

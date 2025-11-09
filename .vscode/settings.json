@@ -1,0 +1,7 @@
+{
+    "python.useEnvironmentsExtension": true,
+    "files.autoSave": "afterDelay",
+    "editor.formatOnPaste": true,
+    "editor.formatOnSaveMode": "modificationsIfAvailable",
+    "editor.formatOnType": true
+}
