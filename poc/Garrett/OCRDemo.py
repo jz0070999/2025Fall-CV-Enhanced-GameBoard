@@ -219,7 +219,6 @@ def post_event(event: dict) -> bool:
     try:
         payload = dict(event)
         # Preserve the event's ISO8601 timestamp; add a separate epoch for ordering if needed
-        payload["timestamp"] = time.time()
         resp = session.post(f"{API_BASE}/event", json=payload, timeout=0.5)
         resp.raise_for_status()       # errors
         return True
