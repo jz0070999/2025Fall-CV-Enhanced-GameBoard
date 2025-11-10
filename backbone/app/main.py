@@ -7,6 +7,7 @@ import json
 from ml_model.gesture_recognizer import gesture_recognizer
 from backbone.app.orchestrator import Orchestrator
 from contextlib import asynccontextmanager
+from backbone.app.game_logic import GameLogic
 
 # FastAPI Backbone Service
 # - /health_check: quick status check
@@ -14,9 +15,35 @@ from contextlib import asynccontextmanager
 # - /ws: WebSocket endpoint for live events
 # Events flow through EventBus -> Consumers
 
+class WebSocketManager:
+    def __init__(self):
+        self.active_connections: List[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.append(websocket)
+        print(f"[WebSocketManager] Client connected. Total: {len(self.active_connections)}")
+
+    def disconnect(self, websocket: WebSocket):
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
+            print(f"[WebSocketManager] Client disconnected. Total: {len(self.active_connections)}")
+
+    async def broadcast(self, message: dict):
+        disconnected = []
+        for connection in self.active_connections:
+            try:
+                await connection.send_json(message)
+            except Exception as e:
+                print(f"[WebSocketManager] Error sending message: {e}")
+                disconnected.append(connection)
+        for conn in disconnected:
+            self.disconnect(conn)
+
 async def lifespan(app: FastAPI):
     # Startup logic
     await orchestrator.start()
+    await game_logic.start()
     yield
     #shutdown logic
     # maybe add await orchestrator.queue.put(None)
@@ -42,17 +69,19 @@ class EventBus:
 
 # global event bus instance
 event_bus = EventBus()
+ws_manager = WebSocketManager()
 
 #create orchestrator and subscribe it to the event bus
 orchestrator = Orchestrator(event_bus)
+game_logic = GameLogic(event_bus)
 event_bus.subscribe(orchestrator.handle_event)
+event_bus.subscribe(game_logic.handle_event)
 
-# Example consumer, justs logs events
-async def log_consumer(event: dict):
-    print(f"[Consumer] Received event: {event}")
+async def websocket_broadcaster(event: dict):
+    if event.get("type") == "ui_update":
+        await ws_manager.broadcast(event)
 
-# Subscribe the log consumer to the event bus
-event_bus.subscribe(log_consumer)
+event_bus.subscribe(websocket_broadcaster)
 
 #Health check endpoint
 @app.get("/health_check", status_code=200)
@@ -68,14 +97,16 @@ async def publish_event(request: Request):
 # websocket endpoint
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
-    await websocket.accept()
+    await ws_manager.connect(websocket)
     try:
         while True:
             data = await websocket.receive_json()
             await event_bus.publish(data) # publish incoming messages to event bus
-            await websocket.send_json({"echo": data})
     except WebSocketDisconnect:
-        print("WebSocket disconnected")
+        ws_manager.disconnect(websocket)
+    except Exception as e:
+        print(f"[WebSocket] Error: {e}")
+        ws_manager.disconnect(websocket)
 
 
 

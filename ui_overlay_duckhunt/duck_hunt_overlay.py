@@ -1,6 +1,10 @@
 import cv2
 import mediapipe as mp
 import time, random, math
+import asyncio
+import json
+import threading
+import websockets
 
 TARGET_RADIUS_PX = 48
 PINCH_THRESHOLD_PX = 40
@@ -10,12 +14,81 @@ ROUND_TIME_S = 60
 CAM_INDEX = 0
 MIRROR_FEED = True
 FONT = cv2.FONT_HERSHEY_SIMPLEX
+WS_URL = "ws://127.0.0.1:8000/ws"
+
 
 mp_hands = mp.solutions.hands
 mp_drawing = mp.solutions.drawing_utils
+ui_message = None
+ui_message_until = 0.0
+ui_score = 0
+backend_score = 0
+backend_msg = ""
+
+
+def start_ws_listener(on_message):
+    async def listen():
+        print(f"[UI] Attempting WebSocket connection to {WS_URL}...")
+        try:
+            async with websockets.connect(WS_URL) as ws:
+                print("[UI] Connected to WebSocket. Listening for messages...")
+                async for msg in ws:
+                    try:
+                        data = json.loads(msg)
+                        source = data.get("source", "")
+                        etype = data.get("type", "")
+                        if source != "game_logic":
+                            print(f"[UI] Ignored event from source={source}, type={etype}")
+                            continue
+                        if etype != "ui_update":
+                            print(f"[UI] Ignored event type={etype}")
+                            continue
+
+                        on_message(data)
+                    except json.JSONDecodeError:
+                        print(f"[UI] Received malformed JSON: {msg}")
+                    except Exception as e:
+                        print(f"[UI] Error in message handler: {e}")
+        except Exception as e:
+            print(f"[UI] WebSocket listener error: {e}")
+            print("[UI] Reconnecting in 3 seconds...")
+            await asyncio.sleep(3)
+            await listen()  # auto-reconnect if lost
+
+    threading.Thread(target=lambda: asyncio.run(listen()), daemon=True).start()
 
 def dist(p1, p2):
     return math.hypot(p1[0]-p2[0], p1[1]-p2[1])
+
+def draw_ui_message(frame):
+    global ui_message, ui_message_until, ui_score
+    now = time.time()
+    if ui_message and now < ui_message_until:
+        h, w = frame.shape[:2]
+        overlay = frame.copy()
+
+        #semi-transparent black box
+        box_h = 60
+        cv2.rectangle(
+            overlay, 
+            (0, h - box_h - 10), 
+            (w, h), 
+            (0, 0, 0), 
+            -1
+        )
+        alpha = 0.6
+        frame = cv2.addWeighted(overlay, alpha, frame, 1 - alpha, 0)
+
+        # Centered message text
+        text = ui_message
+        size = cv2.getTextSize(text, FONT, 1.0, 2)[0]
+        x = (w - size[0]) // 2
+        y = h - 25
+        cv2.putText(frame, text, (x, y), FONT, 1.0, (0, 255, 255), 2, cv2.LINE_AA)
+
+        cv2.putText(frame, f"Score: {ui_score}", (20, 45), FONT, 0.9, (255, 255, 255), 2, cv2.LINE_AA)
+
+    return frame
 
 def random_target(w, h, r):
     return (
@@ -23,7 +96,17 @@ def random_target(w, h, r):
         random.randint(r + 30, h - r - 30)
     )
 
+def on_message(data):
+    global backend_score, backend_msg
+    msg = data.get("message", "")
+    score = data.get("score", None)
+    if score is not None:
+        backend_score = score
+    backend_msg = msg
+    print(f"[UI] {msg} (Score: {score})")
+
 def main():
+    start_ws_listener(on_message)
     cap = cv2.VideoCapture(CAM_INDEX)
     if not cap.isOpened():
         print("Could not open webcam.")
@@ -111,7 +194,7 @@ def main():
                         target = random_target(w, h, TARGET_RADIUS_PX)
 
             cv2.rectangle(frame, (10, 10), (230, 60), (0, 0, 0), -1)
-            cv2.putText(frame, f"Score: {score}", (20, 45),
+            cv2.putText(frame, f"Score: {backend_score}", (20, 45),
                         FONT, 0.9, (255, 255, 255), 2, cv2.LINE_AA)
 
             if ROUND_TIME_S > 0:
@@ -130,6 +213,7 @@ def main():
                     cv2.waitKey(2500)
                     break
 
+            frame = draw_ui_message(frame)
             cv2.imshow("Duck Hunt – Overlay", frame)
             key = cv2.waitKey(1) & 0xFF
             if key == 27:

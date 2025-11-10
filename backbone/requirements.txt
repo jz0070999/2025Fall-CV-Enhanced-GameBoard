@@ -10,3 +10,4 @@ numpy
 tensorflow
 python-multipart
 jsonschema
+pygments
