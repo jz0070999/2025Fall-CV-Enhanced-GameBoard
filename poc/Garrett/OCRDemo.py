@@ -14,6 +14,8 @@ from collections import deque, Counter, defaultdict
 import json
 import time
 import requests
+import uuid
+from datetime import datetime, timezone
 
 pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR/tesseract.exe"  # path to tesseract executable
 
@@ -23,20 +25,8 @@ TESSERACT_CONFIG = r'--oem 3 --psm 6'  # oem 3 = default engine(LSTM), psm 6 = b
 # history of OCR results
 history = deque(maxlen=5)
 
-
-
 # predefined vocabulary (placeholder)
 CARD_VOCAB = {"WIZARD", "DUCK", "HAND", "FIST", "HEALTH", "POINTS"}
-# actions for each card (placeholder)
-CARD_TO_ACTION = {
-    "WIZARD": "cast_spell",
-    "DUCK": "spawn_duck",
-    "HAND": "show_hand",
-    "FIST": "punch",
-    "HEALTH": "heal_player",
-    "POINTS": "add_points",
-}
-
 
 # normalize text for matching
 def _norm(s: str) -> str:
@@ -55,7 +45,6 @@ def preprocess_for_ocr(frame):
     kernel = np.ones((2, 2), np.uint8) 
     th = cv2.morphologyEx(th, cv2.MORPH_CLOSE, kernel)
     return th
-
 
 def run_ocr(ocr_image):
     """
@@ -100,7 +89,6 @@ def run_ocr(ocr_image):
 
     return results
 
-
 def draw_smooth(frame, history, min_support = 3):
     """
     draw boxes for text that appears in >= 3 frames
@@ -128,7 +116,8 @@ def draw_smooth(frame, history, min_support = 3):
             )
             # returns display image
     return frame
-    # JSON events
+
+# JSON events
 def stable_events(history, frame_idx, min_support=3):
     if not history: # needed
         return []
@@ -151,7 +140,7 @@ def stable_events(history, frame_idx, min_support=3):
         if n >= min_support:
             x, y, w, h = last_bbox.get(t, (0, 0, 0, 0))
             avg_conf = float(np.mean(confs[t])) if confs[t] else 0.0
-            events.append({ # structure of event
+            events.append({ # structure of event (internal)
                 "eventType": "card",
                 "value": t,
                 "confidence": round(avg_conf, 2),
@@ -159,7 +148,6 @@ def stable_events(history, frame_idx, min_support=3):
                 "countInWindow": int(n)
             })
     return events
-
 
 API_BASE = "http://127.0.0.1:8000"  # server
 session = requests.Session()         # reusing TCP connection (faster)
@@ -170,8 +158,9 @@ def post_event(event: dict) -> bool:
     Returns True if the server responded OK, else False (non-fatal).
     """
     try:
-        payload = dict(event)          
-        payload["timestamp"] = time.time()  # order
+        payload = dict(event)
+        # Preserve the event's ISO8601 timestamp; add a separate epoch for ordering if needed
+        payload["timestamp"] = time.time()
         resp = session.post(f"{API_BASE}/event", json=payload, timeout=0.5)
         resp.raise_for_status()       # errors
         return True
@@ -180,35 +169,24 @@ def post_event(event: dict) -> bool:
         print(f"[WARN] POST /event failed: {e}")
         return False
 
+def _iso_utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-
-def to_game_event(evt: dict) -> dict:
-    """
-    converts a raw OCR 'card' event to a game event
-    keeps backward compatibility (original keys) and adds action and metadata
-    """
-    token = (evt.get("value") or "").strip().upper()
-    action = CARD_TO_ACTION.get(token)  
-
+def build_ocr_event(recognized_text: str, tess_conf_0_100: float) -> dict:
+    # required schema
     return {
-        # OG fields
-        "eventType": evt.get("eventType", "card"),
-        "value": token,
-        "confidence": evt.get("confidence"),
-        "bbox": evt.get("bbox"),
-        "countInWindow": evt.get("countInWindow"),
-
-        # new 
-        "action": action,
-        "source": "ocr-demo",
-        "schemaVersion": 1,
-        "timestamp": time.time(),         # client time
+        "schemaVersion": "v1.0",
+        "eventId": str(uuid.uuid4()),
+        "eventType": "ocr.recognized",
+        "timestamp": _iso_utc_now(),
+        "module": "ocr",
+        "data": {
+            "recognizedText": (recognized_text or "").strip().upper(),
+            "confidence": round(float(tess_conf_0_100) / 100.0, 2)  # convert 0..100 -> 0..1
+        }
     }
 
-
-
 def main():
-    seen_words = set()  # track words already printed
     cap = cv2.VideoCapture(1)  # webcam
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 320)  # set width
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)  # set height
@@ -230,7 +208,7 @@ def main():
         display_frame = frame.copy()  # copy frame so we can draw on it, preserving original
 
         if frame_count % PROCESS_EVERY_N == 0:
-            # on every 5th frame we:
+            # on every Nth frame we:
             ocr_img = preprocess_for_ocr(frame) # preprocess
             results = run_ocr(ocr_img) # OCR
             history.append(results) # add to history
@@ -239,7 +217,8 @@ def main():
             for evt in events:
                 t = evt["value"]
                 if t not in emitted_tokens:
-                    data = to_game_event(evt) # more
+                    # build schema-compliant event and emit/post
+                    data = build_ocr_event(evt["value"], evt["confidence"])
                     print(json.dumps(data))
                     post_event(data) # post events to backbone
                     emitted_tokens.add(t)
@@ -258,7 +237,6 @@ def main():
     # clean
     cap.release()
     cv2.destroyAllWindows()
-
 
 if __name__ == "__main__":
     main()
