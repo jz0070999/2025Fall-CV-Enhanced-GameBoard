@@ -116,6 +116,7 @@ class GazeClient:
                                 "x": float(gaze.get("x", 0.5)),
                                 "y": float(gaze.get("y", 0.5)),
                                 "detected": bool(resp.get("detected", False)),
+                                "confidence": float(resp.get("confidence", 0.0)),
                             }
                             # Include landmarks if present
                             if "landmarks" in resp:
