@@ -80,6 +80,7 @@ class GazeClient:
         try:
             self._frame_q.put_nowait(b64)
         except queue.Full:
+            # If the queue is full, drop the frame (prefer newest frame, do not block)
             pass
 
     def get_latest(self) -> Optional[Dict[str, float]]:
@@ -114,8 +115,7 @@ class GazeClient:
                             latest = {
                                 "x": float(gaze.get("x", 0.5)),
                                 "y": float(gaze.get("y", 0.5)),
-                                "confidence": float(gaze.get("confidence", 0.0)),
-                                "detected": float(resp.get("detected", False)),
+                                "detected": bool(resp.get("detected", False)),
                             }
                             # Include landmarks if present
                             if "landmarks" in resp:

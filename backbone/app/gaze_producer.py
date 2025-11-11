@@ -1,11 +1,8 @@
-import time
 from typing import Optional
 from datetime import datetime
 import uuid
 
 from backbone.app import iris_detection
-from backbone.utils.capture_util import get_video_capture_api
-
 _GAZE_STATE = iris_detection.GazeEstimationState()
 
 
@@ -20,8 +17,12 @@ class EyeEventResult:
     def is_error(self):
         return self.error
 
-    def __str__(self):
+    def as_event(self):
         return make_gaze_event(self.nx, self.ny, self.confidence)
+
+    def __str__(self):
+        # return f"EyeEventResult(nx={self.nx}, ny={self.ny}, confidence={self.confidence})"  
+        return self.as_event()
 
 
 # Label for identifying which module this data came from

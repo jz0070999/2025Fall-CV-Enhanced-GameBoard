@@ -12,3 +12,4 @@ python-multipart
 jsonschema
 qrcode[pil]
 httpx
+pygments

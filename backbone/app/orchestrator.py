@@ -16,7 +16,7 @@ class Orchestrator:
         asyncio.create_task(self._process_events())
 
     async def handle_event(self, event: Dict[str, Any]):
-        if event.get('source') == 'orchestrator':
+        if event.get('source') == 'orchestrator' or 'module' not in event:
             return  # avoids processing own events, initially I got stuck in infinite feedback loop
         await self.queue.put(event)
 
@@ -31,12 +31,18 @@ class Orchestrator:
     def _normalize_event(self, event: Dict[str, Any]) -> Dict[str, Any]:
         normalized = event.copy()
 
+        if "data" in normalized and isinstance(normalized["data"], dict):
+            if normalized.get("module") not in ("ocr", "llm"):
+                for key, value in normalized["data"].items():
+                    if key not in normalized:
+                        normalized[key] = value
+
         if "module" not in normalized:
             if "gesture" in normalized:
                 normalized["module"] = "eye"
             elif "value" in normalized:
                 normalized["module"] = "card"
-            elif "recognizedText" in normalized:
+            elif "recognizedText" in normalized or "recognizedText" in normalized.get("data", {}):
                 normalized["module"] = "ocr"
             elif "prompt" in normalized or "text" in normalized:
                 normalized["module"] = "llm"

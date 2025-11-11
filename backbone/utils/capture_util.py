@@ -10,7 +10,7 @@ def get_video_capture_api():
     elif os_name == "Windows":
         # Use Microsoft Media Foundation (MSMF) or Direct Show (DSHOW) on Windows
         # MSMF is generally preferred on modern Windows systems
-        # return cv2.CAP_DSHOW 
+        # return cv2.CAP_DSHOW
         return cv2.CAP_MSMF
     elif os_name == "Linux":
         # Use Video 4 Linux (V4L2) on Linux

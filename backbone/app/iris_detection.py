@@ -443,4 +443,3 @@ def detect_with_landmarks(
     return result
 
 
-cv2.destroyAllWindows()
