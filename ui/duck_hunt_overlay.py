@@ -5,6 +5,9 @@ import asyncio
 import json
 import threading
 import websockets
+from backbone.utils.capture_util import get_video_capture_api
+from backbone.app.gaze_client import GazeClient
+from backbone.app import iris_detection
 
 TARGET_RADIUS_PX = 48
 PINCH_THRESHOLD_PX = 40
@@ -12,7 +15,7 @@ HIT_COOLDOWN_S = 0.3
 MOVE_ON_HIT = True
 ROUND_TIME_S = 60
 CAM_INDEX = 0
-MIRROR_FEED = True
+MIRROR_FEED = False
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 WS_URL = "ws://127.0.0.1:8000/ws"
 
@@ -57,6 +60,7 @@ def start_ws_listener(on_message):
 
     threading.Thread(target=lambda: asyncio.run(listen()), daemon=True).start()
 
+
 def dist(p1, p2):
     return math.hypot(p1[0]-p2[0], p1[1]-p2[1])
 
@@ -90,6 +94,7 @@ def draw_ui_message(frame):
 
     return frame
 
+
 def random_target(w, h, r):
     return (
         random.randint(r + 30, w - r - 30),
@@ -107,7 +112,7 @@ def on_message(data):
 
 def main():
     start_ws_listener(on_message)
-    cap = cv2.VideoCapture(CAM_INDEX)
+    cap = cv2.VideoCapture(CAM_INDEX, apiPreference=get_video_capture_api())
     if not cap.isOpened():
         print("Could not open webcam.")
         return
@@ -132,8 +137,12 @@ def main():
         min_tracking_confidence=0.5
     )
 
+    # Start background gaze client
+    gaze_client = GazeClient()
+    gaze_client.start()
+
     try:
-        while True:
+        while (cv2.waitKey(1) & 0xFF) != 27:
             ok, frame = cap.read()
             if not ok:
                 break
@@ -165,6 +174,9 @@ def main():
                     mp_drawing.DrawingSpec(color=(0, 200, 200), thickness=1)
                 )
 
+            # Send frame to gaze WS (throttled); send the displayed frame so coordinates align
+            gaze_client.send_frame(frame)
+
             now = time.time()
             flash_active = now < flash_until
 
@@ -184,6 +196,46 @@ def main():
                 if pinch_dist_px is not None:
                     cv2.putText(frame, f"pinch:{int(pinch_dist_px)}",
                                 (cx+15, cy-10), FONT, 0.45, (255, 255, 0), 1, cv2.LINE_AA)
+
+            # Draw gaze crosshair (eyes position)
+            latest = gaze_client.get_latest()
+            if latest and latest.get("detected", False):
+                gx = max(0, min(w - 1, int(latest["x"] * w)))
+                gy = max(0, min(h - 1, int(latest["y"] * h)))
+                
+                # Draw gaze rays if we have eye landmark data
+                if "landmarks" in latest:
+                    lm = latest["landmarks"]
+                    # Debug: print to see if landmarks are present
+                    print(f"Drawing landmarks: left_iris={lm.get('left_iris')}, right_iris={lm.get('right_iris')}")
+                    
+                    iris_detection.draw_gaze_rays_2d(
+                        frame,
+                        tuple(lm["left_eye_outer"]),
+                        tuple(lm["left_eye_inner"]),
+                        tuple(lm["right_eye_inner"]),
+                        tuple(lm["right_eye_outer"]),
+                        tuple(lm["left_iris"]),
+                        tuple(lm["right_iris"]),
+                    )
+                    
+                    # Draw yellow circles on the iris centers
+                    cv2.circle(frame, tuple(lm["left_iris"]), 3, (0, 255, 255), -1)
+                    cv2.circle(frame, tuple(lm["right_iris"]), 3, (0, 255, 255), -1)
+                else:
+                    print("No landmarks in latest data")
+                
+                iris_detection.draw_crosshair(frame, (gx, gy), 24, 10, (0, 0, 255), 2)
+                
+                # Display normalized gaze coordinates (like gaze_tracking_demo)
+                cv2.putText(frame, f"nx={latest['x']:.2f} ny={latest['y']:.2f}",
+                            (gx+14, gy-30), FONT, 0.45, (0, 255, 0), 1, cv2.LINE_AA)
+                cv2.putText(frame, f"face_conf={latest['confidence']:.2f}",
+                            (gx+14, gy-12), FONT, 0.45, (0, 255, 0), 1, cv2.LINE_AA)
+            elif latest is not None and not latest.get("detected", False):
+                # Show "Face not detected" message (like gaze_tracking_demo)
+                cv2.putText(frame, "Face not detected",
+                            (10, h - 50), FONT, 0.7, (0, 0, 255), 2, cv2.LINE_AA)
 
             if cross and pinch_now and (now - last_shot_t) > HIT_COOLDOWN_S:
                 last_shot_t = now
@@ -212,17 +264,13 @@ def main():
                     cv2.imshow("Duck Hunt – Overlay", frame)
                     cv2.waitKey(2500)
                     break
-
             frame = draw_ui_message(frame)
             cv2.imshow("Duck Hunt – Overlay", frame)
-            key = cv2.waitKey(1) & 0xFF
-            if key == 27:
-                break
 
     finally:
         hands.close()
         cap.release()
-        cv2.destroyAllWindows()
+        gaze_client.stop()
 
 if __name__ == "__main__":
     main()

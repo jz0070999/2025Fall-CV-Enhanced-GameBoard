@@ -23,7 +23,7 @@ The **Duck Hunt UI Overlay** renders an augmented reality layer over a live webc
 
 ## One-time Setup (if you don’t already have a venv)
 ```powershell
-cd C:\Projects\2025Fall-CV-Enhanced-GameBoard\ui_overlay_duckhunt
+cd C:\Projects\2025Fall-CV-Enhanced-GameBoard\ui
 python -m venv .venv
 .\.venv\Scripts\Activate
 pip install --upgrade pip
@@ -33,7 +33,7 @@ pip install opencv-python mediapipe numpy
 ## Run
 
 ```powershell
-cd C:\Projects\2025Fall-CV-Enhanced-GameBoard\ui_overlay_duckhunt
+cd C:\Projects\2025Fall-CV-Enhanced-GameBoard\ui
 .\.venv\Scripts\Activate
 python duck_hunt_overlay.py
 ```

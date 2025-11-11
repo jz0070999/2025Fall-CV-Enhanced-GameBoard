@@ -10,4 +10,6 @@ numpy
 tensorflow
 python-multipart
 jsonschema
+qrcode[pil]
+httpx
 pygments
