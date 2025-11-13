@@ -20,6 +20,8 @@ class GameLogic:
             await self._handle_ocr_event(event)
         elif module == "eye":
             await self._handle_eye_event(event)
+        elif module == "gesture":
+            await self._handle_gesture_event(event)
         else:
             print(f"[GameLogic] Ignored event from module: {module}")
 
@@ -39,6 +41,33 @@ class GameLogic:
                 self.score += 5
                 print(f"[GameLogic] Gaze event at ({gaze_x}, {gaze_y})")
             await self._publish_ui_update(f"Gaze at ({gaze_x:.2f}, {gaze_y:.2f})", self.score)
+
+    async def _handle_gesture_event(self, event):
+        data = event.get('data', {})
+        
+        gesture_type = data.get('gesture_type')
+        confidence = data.get('confidence', 0)
+        hand_position = data.get('hand_position', {})
+        
+        print(f"[GameLogic] Gesture detected: {gesture_type} "
+              f"(confidence: {confidence:.2f}) at position "
+              f"({hand_position.get('x', 0):.2f}, {hand_position.get('y', 0):.2f})")
+        
+        # Process the gesture
+        if gesture_type == 'FingerGun' and confidence > 0.82:
+            self.score += 10
+            print(f"[GameLogic] SHOT FIRED, +10 points")
+            await self._publish_ui_update(
+                f"Shot fired! ({confidence*100:.0f}%)", 
+                self.score
+            )
+        elif gesture_type and gesture_type != 'None': # Will need to change to accomodate other game (all non gun gestures come from other game)
+            self.score += 5
+            print(f"[GameLogic] Gesture recognized: {gesture_type}")
+            await self._publish_ui_update(
+                f"Gesture: {gesture_type}", 
+                self.score
+            )
 
     async def _publish_ui_update(self, message, score):
         payload = {
