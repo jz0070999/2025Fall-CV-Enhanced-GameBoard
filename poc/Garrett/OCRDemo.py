@@ -23,11 +23,12 @@ from datetime import datetime, timezone
 from queue import Queue
 import threading
 import difflib
+from outlineSendCoords import detect_card_from_frame
 
 pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR/tesseract.exe"  # path to tesseract executable
 
 # Tesseract config 
-TESSERACT_CONFIG = r'--oem 3 --psm 6'  # oem 3 = default engine(LSTM), psm 6 = block of text
+TESSERACT_CONFIG = r'--oem 1 --psm 6'
 # logging
 def log(msg: str):
     """Lightweight logger with thread name + timestamp for demo visibility."""
@@ -38,68 +39,82 @@ history = deque(maxlen=5)
 history_lock = threading.Lock()
 
 # predefined vocabulary (placeholder)
-CARD_VOCAB = {"WIZARD", "DUCK", "HAND", "FIST", "HEALTH", "POINTS"}
+CARD_VOCAB = {"WIZARD", "SHARK", "KNIGHT", "PIRATE", "DRAGON", "DEER"}
 
 # normalize text for matching
 def _norm(s: str) -> str:
     return (s or "").strip().upper()
 
-def _fuzzy_vocab_match(token: str, cutoff: float = 0.8):
-    """
-    fuzzy match against CARD_VOCAB using stdlib
-    helps in non-ideal angles / lighting
-    """
+def _fuzzy_vocab_match(token: str):
     if not token:
         return None
+
     token = token.upper()
+
+    # Exact match
     if token in CARD_VOCAB:
         return token
-    matches = difflib.get_close_matches(token, CARD_VOCAB, n=1, cutoff=cutoff)
-    return matches[0] if matches else None
+
+    # difflib
+    matches = difflib.get_close_matches(token, CARD_VOCAB, n=1, cutoff=0.6)
+    if not matches:
+        return None
+
+    match = matches[0]
+
+    if abs(len(match) - len(token)) > 2:
+        return None
+
+    ratio = difflib.SequenceMatcher(None, token, match).ratio()
+    if ratio < 0.75:
+        return None
+
+    return match.upper()
 
 # cleans up each frame for better OCR
 def preprocess_for_ocr(frame):
     """
-    preprocess image: grayscale, denoise, threshold, morphology
-    I learned that Tesseract works better on grayscale images, removes color noise
+    High-quality preprocessing pipeline for Tesseract.
+    Designed for card titles: sharp, high-contrast, clean edges.
     """
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) # gray image
-    gray = cv2.bilateralFilter(gray, d=9, sigmaColor=75, sigmaSpace=75) # denoise but keep edges
-
-    # contrast normalization for bad lighting
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    gray = cv2.bilateralFilter(gray, d=9, sigmaColor=75, sigmaSpace=75)
     gray = cv2.normalize(gray, None, alpha=0, beta=255, norm_type=cv2.NORM_MINMAX)
+    th = cv2.adaptiveThreshold(
+        gray,
+        255,
+        cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+        cv2.THRESH_BINARY,
+        31,
+        5
+    )
 
-    _, th = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)  # Otsu's thresholding: was cool to read about
-    # morphological closing to close gaps in letters, only really matters for letters with tiny breaks
-    kernel = np.ones((2, 2), np.uint8) 
-    th = cv2.morphologyEx(th, cv2.MORPH_CLOSE, kernel)
+    # 5. Morphological OPEN (remove noise without merging letters)
+    kernel = np.ones((2, 2), np.uint8)
+    th = cv2.morphologyEx(th, cv2.MORPH_OPEN, kernel)
+
     return th
+
 
 def run_ocr(ocr_image):
     """
-    runs OCR on a preprocessed frame, returns list of words with confidence and bounding box
+    Run Tesseract OCR on the preprocessed image.
+    Returns: list of (text, confidence, bbox).
     """
-    # upscale factor 
-    SCALE = 1.8 
+    SCALE = 1.6  # strong upscale (helps Tesseract)
 
-    # check if format is correct for pytesseract (RGB)
+    # Convert grayscale → RGB for Tesseract
     if len(ocr_image.shape) == 2:
         base = cv2.cvtColor(ocr_image, cv2.COLOR_GRAY2RGB)
     else:
         base = cv2.cvtColor(ocr_image, cv2.COLOR_BGR2RGB)
 
-    if SCALE != 1.0:
-        ocr_for_tess = cv2.resize(
-            base,
-            None,
-            fx=SCALE,
-            fy=SCALE,
-            interpolation=cv2.INTER_LINEAR
-        )
-    else:
-        ocr_for_tess = base
+    # Upscale for clarity
+    ocr_for_tess = cv2.resize(
+        base, None, fx=SCALE, fy=SCALE, interpolation=cv2.INTER_LINEAR
+    )
 
-    # data about each detected word
+    # Run Tesseract
     data = pytesseract.image_to_data(
         ocr_for_tess,
         output_type=pytesseract.Output.DICT,
@@ -107,45 +122,47 @@ def run_ocr(ocr_image):
     )
 
     results = []
-    inv = 1.0 / SCALE  # map coords back to original frame
+    inv = 1.0 / SCALE  # scale back boxes
 
-    # parse results, filter out empty/weak/confused results
-    for i, raw_text in enumerate(data['text']):
+    for i, raw_text in enumerate(data["text"]):
         text = (raw_text or "").strip()
-        if text == "":
+        if not text:
             continue
+
+        # Confidence
         try:
-            conf = float(data['conf'][i])
+            conf = float(data["conf"][i])
         except:
-            conf = -1 # sometimes conf is missing
+            conf = -1
 
-        if conf < 15:  # too weak 
+        if conf < 20:  
             continue
 
-        # bounding box from scaled image
-        sx, sy, sw, sh = (
-            int(data['left'][i]),
-            int(data['top'][i]),
-            int(data['width'][i]),
-            int(data['height'][i])
-        )
+        # Bounding box on scaled image
+        sx = int(data["left"][i])
+        sy = int(data["top"][i])
+        sw = int(data["width"][i])
+        sh = int(data["height"][i])
 
-        # map back to original frame coordinates
+        # Map back to original
         x = int(sx * inv)
         y = int(sy * inv)
         w = max(1, int(sw * inv))
         h = max(1, int(sh * inv))
 
-        candidate = _norm(text)
-        vocab_tok = _fuzzy_vocab_match(candidate, cutoff=0.8)
-        if not vocab_tok:
+        # Normalize for vocab checking
+        token = _norm(text)
+        vocab = _fuzzy_vocab_match(token)
+        if not vocab:
             continue
 
-        results.append((vocab_tok, conf, (x, y, w, h)))
+        results.append((vocab, conf, (x, y, w, h)))
 
+    # print("OCR: ", results)
     return results
 
-def draw_smooth(frame, history, min_support = 3):
+
+def draw_smooth(frame, history, min_support = 1):
     """
     draw boxes for text that appears in >= 3 frames
     """
@@ -299,7 +316,22 @@ def event_worker(event_queue: Queue, stop_flag: threading.Event):
         post_event(event)
     print("[EVENT] worker stopped")
 
+def rect_from_quad(quad):
+    """
+    Convert detected quadrilateral corner coordinates into a clean
+    bounding rectangle defined by only two points:
 
+        top-left  (x1, y1)
+        bottom-right (x2, y2)
+
+    quad format:
+        [(x1,y1), (x2,y2), (x3,y3), (x4,y4)]
+
+    This simplifies cropping.
+    """
+    xs = [p[0] for p in quad]
+    ys = [p[1] for p in quad]
+    return (min(xs), min(ys), max(xs), max(ys))
 
 def main():
     cap = cv2.VideoCapture(0)  # webcam
@@ -310,7 +342,7 @@ def main():
         print("ERROR: Could not open camera.")
         return
 
-    frame_count = 0 # count frames
+    frame_count = 0  # count frames
     PROCESS_EVERY_N = 8  # OCR every N frames
     emitted_tokens = set()
 
@@ -334,35 +366,56 @@ def main():
     poster_thread.start()
 
     try:
+        card_coords = None
+
         while True:
-            ret, frame = cap.read()  # read frame
-            # needed
+            ret, frame = cap.read()
             if not ret:
-                print("WARN: Failed to read frame from camera.")
                 break
 
-            # on every Nth frame we send a copy to OCR worker
+            # detect the card from the frame (returns 4 corner points)
+            new_coords = detect_card_from_frame(frame)
+
+            if new_coords is not None:
+                card_coords = new_coords
+
+            crop_frame = frame
+
+            if card_coords:
+                # Convert 4 points -> bounding rectangle
+                x1, y1, x2, y2 = rect_from_quad(card_coords)
+
+                # clamp to image bounds
+                x1 = max(0, x1)
+                y1 = max(0, y1)
+                x2 = min(frame.shape[1], x2)
+                y2 = min(frame.shape[0], y2)
+
+                # Valid crop check
+                if x2 > x1 and y2 > y1:
+                    crop_frame = frame[y1:y2, x1:x2]
+                else:
+                    crop_frame = frame
+
             if frame_count % PROCESS_EVERY_N == 0:
                 if not frame_queue.full():
-                    frame_queue.put((frame_count, frame.copy()))
-                else:
-                    # frame dropped to keep UI responsive
-                    log(f"Skipped frame {frame_count}: OCR queue full (UI kept smooth)")
+                    frame_queue.put((frame_count, crop_frame.copy()))
 
-            display_frame = frame.copy() # copy frame so we can draw on it, preserving original
+            display_frame = frame.copy()
+            if card_coords:
+                # Draw rectangular bounding box instead of polygon
+                x1, y1, x2, y2 = rect_from_quad(card_coords)
+                cv2.rectangle(display_frame, (x1, y1), (x2, y2), (255, 0, 0), 2)
 
-            # draw results from history
             with history_lock:
                 if history:
-                    display_frame = draw_smooth(display_frame, history, min_support = 3)
+                    display_frame = draw_smooth(display_frame, history)
+            cv2.imshow("Live OCR (demo)", display_frame)
 
-            cv2.imshow("Live OCR (demo)", display_frame) # show frame on screen
-
-            key = cv2.waitKey(1) & 0xFF # required for imshow to work
-            if key == ord('q'):  # end on q
+            if cv2.waitKey(1) & 0xFF == ord('q'):
                 break
 
-            frame_count += 1 #iterate
+            frame_count += 1
 
     finally:
         # stop
