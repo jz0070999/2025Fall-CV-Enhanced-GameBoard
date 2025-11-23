@@ -6,6 +6,7 @@ import asyncio
 import websockets
 import json
 import time
+from event_builder import build_gesture_event  # Import your event builder
 
 # Configuration
 WEBSOCKET_URL = "ws://localhost:8000/ws/gesture"
@@ -60,39 +61,28 @@ class GestureWebSocketClient:
         
         return prediction, confidence
     
-    def create_event(self, gesture, confidence, hand_landmarks):
-        """
-        Create event in the format GameLogic expects
-        """
-        # Get index finger tip position (landmark 8)
-        index_finger = hand_landmarks.landmark[8]
-        
-        return {
-            "source": "orchestrator",  # GameLogic filters for this
-            "module": "gesture",       # GameLogic will route to gesture handler
-            "data": {
-                "gesture_type": gesture,
-                "confidence": float(confidence),
-                "hand_position": {
-                    "x": float(index_finger.x),
-                    "y": float(index_finger.y),
-                    "z": float(index_finger.z)
-                },
-                "timestamp": time.time()
-            }
-        }
-    
-    async def send_gesture_event(self, event):
-        """Send gesture event to server"""
+    async def send_gesture_event(self, gesture, confidence, hand_landmarks):
+        """Send gesture event to server using event_builder"""
         if not self.websocket:
             print("[WebSocket] Not connected!")
             return
         
         try:
+            # Get index finger tip position (landmark 8)
+            index_finger = hand_landmarks.landmark[8]
+            hand_position = {
+                "x": float(index_finger.x),
+                "y": float(index_finger.y),
+                "z": float(index_finger.z)
+            }
+            
+            # Use the event builder - this is your ONLY job!
+            event = build_gesture_event(gesture, float(confidence), hand_position)
+            
+            # Send to server
             await self.websocket.send(json.dumps(event))
-            gesture = event['data']['gesture_type']
-            confidence = event['data']['confidence']
             print(f"[WebSocket] Sent: {gesture} (confidence: {confidence:.2f})")
+            
         except Exception as e:
             print(f"[WebSocket] Send failed: {e}")
     
@@ -154,8 +144,8 @@ class GestureWebSocketClient:
                             gesture != last_gesture and 
                             current_time - last_send_time > SEND_COOLDOWN):
                             
-                            event = self.create_event(gesture, confidence, hand_landmarks)
-                            await self.send_gesture_event(event)
+                            # Just send it - orchestrator will handle the rest!
+                            await self.send_gesture_event(gesture, confidence, hand_landmarks)
                             
                             last_gesture = gesture
                             last_send_time = current_time
