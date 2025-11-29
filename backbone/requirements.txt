@@ -13,3 +13,4 @@ jsonschema
 qrcode[pil]
 httpx
 pygments
+pytest
