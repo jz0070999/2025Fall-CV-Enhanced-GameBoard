@@ -85,12 +85,17 @@
         "card",
         "ocr",
         "eye",
-        "llm"
+        "llm",
+        "gesture"
       ]
     },
     "data": {
       "type": "object",
       "description": "Module-specific payload"
+    },
+    "source": {
+      "type": "string",
+      "description": "Originating component producing this event"
     }
   },
   "required": [
