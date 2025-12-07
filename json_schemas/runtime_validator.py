@@ -23,6 +23,7 @@ for module, schema_file in {
     "ocr": "ocr-event.schema.json",
     "eye": "eye-event.schema.json",
     "llm": "llm-event.schema.json",
+    "gesture": "gesture-event.schema.json",
 }.items():
     schema = _schema_store[schema_file]
     _validators[module] = Draft202012Validator(

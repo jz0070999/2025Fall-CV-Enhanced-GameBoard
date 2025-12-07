@@ -3,20 +3,37 @@ import mediapipe as mp
 import pickle
 import numpy as np
 import asyncio
-import websockets
+import os
 import json
 import time
+import requests
 from event_builder import build_gesture_event  # Import your event builder
 
 # Configuration
-WEBSOCKET_URL = "ws://localhost:8000/ws/gesture"
+API_BASE = "http://127.0.0.1:8000" 
 CONFIDENCE_THRESHOLD = 0.82
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH = os.path.join(BASE_DIR, "gesture_model.pkl")
+session = requests.Session()
+
+def post_event(event: dict) -> bool:
+    """
+    Send a single gesture event to POST /event.
+    Returns True if the server responded OK, else False.
+    """
+    try:
+        resp = session.post(f"{API_BASE}/event", json=event, timeout=0.5)
+        resp.raise_for_status()
+        return True
+    except requests.RequestException as e:
+        print(f"[Gesture] POST /event failed: {e}")
+        return False
 
 class GestureWebSocketClient:
     def __init__(self):
         # Load trained model
         print("Loading model...")
-        with open('gesture_model.pkl', 'rb') as f:
+        with open(MODEL_PATH, 'rb') as f:
             self.model = pickle.load(f)
         print("Model loaded!")
         
@@ -27,18 +44,6 @@ class GestureWebSocketClient:
             min_tracking_confidence=0.5
         )
         self.mp_draw = mp.solutions.drawing_utils
-        
-        # WebSocket connection
-        self.websocket = None
-        
-    async def connect(self):
-        """Connect to WebSocket server"""
-        try:
-            self.websocket = await websockets.connect(WEBSOCKET_URL)
-            print(f"[WebSocket] Connected to {WEBSOCKET_URL}")
-        except Exception as e:
-            print(f"[WebSocket] Connection failed: {e}")
-            raise
     
     def classify_gesture(self, hand_landmarks):
         """
@@ -51,7 +56,12 @@ class GestureWebSocketClient:
             landmarks.extend([lm.x, lm.y, lm.z])
         
         # Predict
+        # Pad landmark vector to 126 features (model input size)
+        while len(landmarks) < 126:
+            landmarks.append(0.0)
+
         landmarks_array = np.array(landmarks).reshape(1, -1)
+
         prediction = self.model.predict(landmarks_array)[0]
         confidence = self.model.predict_proba(landmarks_array).max()
         
@@ -62,37 +72,30 @@ class GestureWebSocketClient:
         return prediction, confidence
     
     async def send_gesture_event(self, gesture, confidence, hand_landmarks):
-        """Send gesture event to server using event_builder"""
-        if not self.websocket:
-            print("[WebSocket] Not connected!")
-            return
-        
+        """Send gesture event to server via HTTP POST /event"""
         try:
-            # Get index finger tip position (landmark 8)
+            # Index finger tip (landmark 8)
             index_finger = hand_landmarks.landmark[8]
             hand_position = {
                 "x": float(index_finger.x),
                 "y": float(index_finger.y),
-                "z": float(index_finger.z)
+                "z": float(index_finger.z),
             }
-            
-            # Use the event builder - this is your ONLY job!
+
             event = build_gesture_event(gesture, float(confidence), hand_position)
-            
-            # Send to server
-            await self.websocket.send(json.dumps(event))
-            print(f"[WebSocket] Sent: {gesture} (confidence: {confidence:.2f})")
-            
+
+            if post_event(event):
+                print(f"[Gesture] Sent: {gesture} (confidence: {confidence:.2f})")
+            else:
+                print(f"[Gesture] Failed to send: {gesture}")
+
         except Exception as e:
-            print(f"[WebSocket] Send failed: {e}")
+            print(f"[Gesture] Error building/sending event: {e}")
     
     async def run(self):
         """Main processing loop"""
-        # Connect to WebSocket
-        await self.connect()
-        
         # Open camera
-        capture = cv2.VideoCapture(0)
+        capture = cv2.VideoCapture(1)
         print("\n[System] Starting gesture recognition...")
         print("Press 'q' to quit\n")
         
@@ -143,10 +146,8 @@ class GestureWebSocketClient:
                         if (gesture != "None" and 
                             gesture != last_gesture and 
                             current_time - last_send_time > SEND_COOLDOWN):
-                            
-                            # Just send it - orchestrator will handle the rest!
+
                             await self.send_gesture_event(gesture, confidence, hand_landmarks)
-                            
                             last_gesture = gesture
                             last_send_time = current_time
                 
@@ -163,9 +164,7 @@ class GestureWebSocketClient:
         finally:
             capture.release()
             cv2.destroyAllWindows()
-            if self.websocket:
-                await self.websocket.close()
-                print("\n[WebSocket] Connection closed")
+            print("\n[Gesture] Stopped")
 
 
 # Run the client

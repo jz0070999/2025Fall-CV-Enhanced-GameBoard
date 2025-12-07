@@ -1,0 +1,67 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "gesture-event.schema.json",
+    "title": "GestureEvent",
+    "description": "Hand gesture recognition events.",
+    "allOf": [
+        {
+            "$ref": "base-event.schema.json"
+        }
+    ],
+    "properties": {
+        "eventType": {
+            "const": "gesture_detected"
+        },
+        "module": {
+            "const": "gesture"
+        },
+        "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "gesture_type": {
+                    "type": "string",
+                    "description": "Name of the detected gesture, e.g. FingerGun"
+                },
+                "confidence": {
+                    "$ref": "base-event.schema.json#/$defs/confidence"
+                },
+                "hand_position": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "x": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                        },
+                        "y": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                        },
+                        "z": {
+                            "type": "number",
+                            "description": "Optional depth from MediaPipe"
+                        }
+                    },
+                    "required": [
+                        "x",
+                        "y"
+                    ],
+                    "description": "Normalized hand position (0..1) plus optional z"
+                }
+            },
+            "required": [
+                "gesture_type",
+                "confidence",
+                "hand_position"
+            ]
+        }
+    },
+    "required": [
+        "eventType",
+        "module",
+        "data"
+    ]
+}

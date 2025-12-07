@@ -334,7 +334,7 @@ def rect_from_quad(quad):
     return (min(xs), min(ys), max(xs), max(ys))
 
 def main():
-    cap = cv2.VideoCapture(0)  # webcam
+    cap = cv2.VideoCapture(2)  # webcam
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)  # set width
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)  # set height
     # needed

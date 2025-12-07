@@ -32,14 +32,14 @@ class Orchestrator:
         normalized = event.copy()
 
         if "data" in normalized and isinstance(normalized["data"], dict):
-            if normalized.get("module") not in ("ocr", "llm"):
+            if normalized.get("module") not in ("ocr", "llm", "gesture"):
                 for key, value in normalized["data"].items():
                     if key not in normalized:
                         normalized[key] = value
 
         if "module" not in normalized:
-            if "gesture" in normalized:
-                normalized["module"] = "eye"
+            if "gesture_type" in normalized.get("data", {}):
+                normalized["module"] = "gesture"
             elif "value" in normalized:
                 normalized["module"] = "card"
             elif "recognizedText" in normalized or "recognizedText" in normalized.get("data", {}):

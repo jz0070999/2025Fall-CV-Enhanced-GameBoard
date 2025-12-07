@@ -24,6 +24,15 @@ DUCK_HUNT_CMD      = [PY_EXE, "duck_hunt_overlay.py"]
 
 PARTY_CHARADES_CWD = str(PROJECT_ROOT / "ui_overlay_charades")
 DUCK_HUNT_CWD      = str(PROJECT_ROOT / "ui")
+
+OCR_SCRIPT = "OCRDemo.py"
+OCR_CWD    = str(PROJECT_ROOT / "poc" / "Garrett")
+
+GESTURE_SCRIPT = "gesture_websocket_client.py"
+GESTURE_CWD    = str(PROJECT_ROOT / "ml_model")
+
+OCR_CMD = [PY_EXE, OCR_SCRIPT]
+GESTURE_CMD = [PY_EXE, GESTURE_SCRIPT]
 # ---------------------------------------------------------------
 
 
@@ -173,6 +182,8 @@ class Dashboard(tk.Tk):
         self.geometry("920x620")
         self.minsize(860, 580)
         self.game = ProcessGroup()
+        self.charades_ocr = ProcessGroup()
+        self.charades_gesture = ProcessGroup()
 
         # Center window
         self.update_idletasks()
@@ -264,7 +275,11 @@ class Dashboard(tk.Tk):
 
     # ---------- game control ----------
     def launch_party_charades(self):
+        self._append_log("[dashboard] launching Party Charades (UI + OCR + Gesture)\n")
+        # just in case, stop previous
+        self.stop_game()
         self._start_game(PARTY_CHARADES_CMD, PARTY_CHARADES_CWD, "Party Charades")
+        self._start_charades_sensors()
 
     def launch_duck_hunt(self):
         self._start_game(DUCK_HUNT_CMD, DUCK_HUNT_CWD, "Duck Hunt")
@@ -277,10 +292,32 @@ class Dashboard(tk.Tk):
         self.game.start(cmd, cwd=cwd)
         self.status_label.config(text=f"Running: {label} • {('venv' if '.venv' in PY_EXE else 'system python')} • CWD: {PROJECT_ROOT}")
 
+    def _start_charades_sensors(self):
+        try:
+            self._append_log(f"[charades] starting OCR process: {' '.join(OCR_CMD)} (cwd={OCR_CWD})\n")
+            self.charades_ocr.start(OCR_CMD, cwd=OCR_CWD)
+        except Exception as e:
+            self._append_log(f"[charades] failed to start OCR process: {e}\n")
+
+        try:
+            self._append_log(f"[charades] starting Gesture process: {' '.join(GESTURE_CMD)} (cwd={GESTURE_CWD})\n")
+            self.charades_gesture.start(GESTURE_CMD, cwd=GESTURE_CWD)
+        except Exception as e:
+            self._append_log(f"[charades] failed to start Gesture process: {e}\n")
+
     def stop_game(self):
         if self.game.is_running():
             self._append_log("[game] stopping current game...\n")
         self.game.stop()
+
+        if self.charades_ocr.is_running():
+            self._append_log("[charades] stopping OCR process...\n")
+        self.charades_ocr.stop()
+
+        if self.charades_gesture.is_running():
+            self._append_log("[charades] stopping Gesture process...\n")
+        self.charades_gesture.stop()
+
         self.status_label.config(text=f"Ready • Using {('venv' if '.venv' in PY_EXE else 'system python')} • CWD: {PROJECT_ROOT}")
 
     # ---------- logging ----------
@@ -289,6 +326,15 @@ class Dashboard(tk.Tk):
             out = self.game.read_available_output()
             if out:
                 self._append_log(out)
+
+            out = self.charades_ocr.read_available_output()
+            if out:
+                self._append_log(out)
+            
+            out = self.charades_gesture.read_available_output()
+            if out:
+                self._append_log(out)
+                
             time.sleep(0.18)
 
     def _append_log(self, text):
