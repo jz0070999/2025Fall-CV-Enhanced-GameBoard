@@ -12,19 +12,12 @@ from event_builder import build_gesture_event  # Import your event builder
 # Base directory for this script
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# Load API config (server_ip + port) from config.json
-def load_config():
-    candidates = [
-        os.path.join(BASE_DIR, "config.json"),
-        os.path.join(BASE_DIR, "..", "config.json"),
-    ]
-    for path in candidates:
-        if os.path.exists(path):
-            with open(path, "r") as f:
-                return json.load(f)
-    raise FileNotFoundError("config.json not found near gesture script")
+# Load API config (server_ip + port) from backbone/config.json
+CONFIG_PATH = os.path.join(BASE_DIR, "..", "backbone", "config.json")
 
-_config = load_config()
+with open(CONFIG_PATH, "r") as f:
+    _config = json.load(f)
+
 SERVER_IP = _config.get("server_ip", "127.0.0.1")
 SERVER_PORT = _config.get("server_port", 8000)
 

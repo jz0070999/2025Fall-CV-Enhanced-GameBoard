@@ -24,21 +24,14 @@ import websockets  # pip install websockets
 # ---------------- Configuration ----------------
 
 
-# Load API config (server_ip + port) from config.json
+
+# Load API config (server_ip + port) from backbone/config.json
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CONFIG_PATH = os.path.join(BASE_DIR, "..", "backbone", "config.json")
 
-def load_config():
-    candidates = [
-        os.path.join(BASE_DIR, "config.json"),
-        os.path.join(BASE_DIR, "..", "config.json"),
-    ]
-    for path in candidates:
-        if os.path.exists(path):
-            with open(path, "r") as f:
-                return json.load(f)
-    raise FileNotFoundError("config.json not found near overlay script")
+with open(CONFIG_PATH, "r") as f:
+    _config = json.load(f)
 
-_config = load_config()
 SERVER_IP = _config.get("server_ip", "127.0.0.1")
 SERVER_PORT = _config.get("server_port", 8000)
 

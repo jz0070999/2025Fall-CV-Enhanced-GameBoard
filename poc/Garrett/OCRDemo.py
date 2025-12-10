@@ -28,19 +28,15 @@ from outlineSendCoords import detect_card_from_frame
 
 pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR/tesseract.exe"  # path to tesseract executable
 
-def load_config():
-    here = os.path.dirname(__file__)
-    candidates = [
-        os.path.join(here, "config.json"),
-        os.path.join(here, "..", "config.json"),
-    ]
-    for path in candidates:
-        if os.path.exists(path):
-            with open(path, "r") as f:
-                return json.load(f)
-    raise FileNotFoundError("config.json not found near OCR script")
+# Base directory for this script (poc/Garrett)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-_config = load_config()
+# Load API config (server_ip + port) from backbone/config.json
+CONFIG_PATH = os.path.join(BASE_DIR, "..", "..", "backbone", "config.json")
+
+with open(CONFIG_PATH, "r") as f:
+    _config = json.load(f)
+
 SERVER_IP = _config.get("server_ip", "127.0.0.1")
 SERVER_PORT = _config.get("server_port", 8000)
 API_BASE = f"http://{SERVER_IP}:{SERVER_PORT}"
