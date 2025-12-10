@@ -9,10 +9,28 @@ import time
 import requests
 from event_builder import build_gesture_event  # Import your event builder
 
-# Configuration
-API_BASE = "http://127.0.0.1:8000" 
-CONFIDENCE_THRESHOLD = 0.82
+# Base directory for this script
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Load API config (server_ip + port) from config.json
+def load_config():
+    candidates = [
+        os.path.join(BASE_DIR, "config.json"),
+        os.path.join(BASE_DIR, "..", "config.json"),
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            with open(path, "r") as f:
+                return json.load(f)
+    raise FileNotFoundError("config.json not found near gesture script")
+
+_config = load_config()
+SERVER_IP = _config.get("server_ip", "127.0.0.1")
+SERVER_PORT = _config.get("server_port", 8000)
+
+# Configuration
+API_BASE = f"http://{SERVER_IP}:{SERVER_PORT}"
+CONFIDENCE_THRESHOLD = 0.82
 MODEL_PATH = os.path.join(BASE_DIR, "gesture_model.pkl")
 session = requests.Session()
 

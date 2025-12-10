@@ -23,9 +23,27 @@ from datetime import datetime, timezone
 from queue import Queue
 import threading
 import difflib
+import os
 from outlineSendCoords import detect_card_from_frame
 
 pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR/tesseract.exe"  # path to tesseract executable
+
+def load_config():
+    here = os.path.dirname(__file__)
+    candidates = [
+        os.path.join(here, "config.json"),
+        os.path.join(here, "..", "config.json"),
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            with open(path, "r") as f:
+                return json.load(f)
+    raise FileNotFoundError("config.json not found near OCR script")
+
+_config = load_config()
+SERVER_IP = _config.get("server_ip", "127.0.0.1")
+SERVER_PORT = _config.get("server_port", 8000)
+API_BASE = f"http://{SERVER_IP}:{SERVER_PORT}"
 
 # Tesseract config 
 TESSERACT_CONFIG = r'--oem 1 --psm 6'
@@ -225,7 +243,6 @@ def stable_events(history, frame_idx, min_support=3):
             })
     return events
 
-API_BASE = "http://127.0.0.1:8000"  # server
 session = requests.Session()         # reusing TCP connection (faster)
 
 def post_event(event: dict) -> bool:
@@ -334,7 +351,7 @@ def rect_from_quad(quad):
     return (min(xs), min(ys), max(xs), max(ys))
 
 def main():
-    cap = cv2.VideoCapture(2)  # webcam
+    cap = cv2.VideoCapture(0)  # webcam
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)  # set width
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)  # set height
     # needed
