@@ -4,7 +4,7 @@ from openai import OpenAI
 
 app = Flask(__name__)
 
-client = OpenAI(api_key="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")
+client = OpenAI(api_key="...")
 def getCoachingAdvice(board_state, player_moves): #Create the prompt and send it off to the api call
     prompt = f"""
             Current tic-tac-toe board:
